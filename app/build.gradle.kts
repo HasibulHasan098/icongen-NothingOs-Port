@@ -14,11 +14,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // VersionCode: set by CI via CI_VERSION_CODE env (monotonically increasing)
-        val envVersionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull()
-        versionCode = envVersionCode ?: 1
-        // VersionName: set by CI via CI_VERSION_NAME env (e.g. "1.0.0.5")
-        versionName = System.getenv("CI_VERSION_NAME") ?: "1.0.0.1"
+        // CI computes the next release version; local builds default to this release.
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 18
+        versionName = System.getenv("CI_VERSION_NAME") ?: "1.0.0.$versionCode"
     }
 
     buildTypes {

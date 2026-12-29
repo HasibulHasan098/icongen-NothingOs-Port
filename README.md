@@ -49,7 +49,7 @@ Shizuku's wireless-start service must be started again after a reboot before usi
 
 1. Follow the guided setup. Choose features, allow installation and **Background icon refresh** if asked, then finish the access steps. Revisit **Setup → Run setup again**.
 2. Tap **Create icon pack** (or **Update icon pack**). Approve installation if Android asks.
-3. Open **⋮ → Choose in launcher** and select **IconGen Nothing Translucent Icon Pack** once.
+3. Open **⋮ → Choose in launcher** and select **IconGen Translucent Icons** once.
 
 After updating IconGen, update the pack once. Generated artwork is mapped to launcher activities; package-level system icons keep their original artwork.
 
