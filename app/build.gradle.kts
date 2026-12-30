@@ -15,7 +15,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // CI computes the next release version; local builds default to this release.
-        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 18
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 20
         versionName = System.getenv("CI_VERSION_NAME") ?: "1.0.0.$versionCode"
     }
 

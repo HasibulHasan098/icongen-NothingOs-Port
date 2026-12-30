@@ -19,7 +19,7 @@ Create and install Nothing OS 5.0-style translucent icons on your phone. Making 
 - **Nothing Launcher 5.0 or newer**.
 - For **Method 1**, a PC with `adb`. For **Method 2**, InstallerX Revived and Shizuku on the phone, plus Wi-Fi for wireless debugging.
 
-Download `IconGen.apk` from [Releases](https://github.com/linuxct/nothing-icongen/releases). Each push publishes a signed build.
+Download `IconGen.apk` from [Releases](https://github.com/linuxct/nothing-icongen/releases/latest).
 
 ### Method 1: PC with ADB
 
@@ -49,11 +49,11 @@ Shizuku's wireless-start service must be started again after a reboot before usi
 
 1. Follow the guided setup. Choose features, allow installation and **Background icon refresh** if asked, then finish the access steps. Revisit **Setup → Run setup again**.
 2. Tap **Create icon pack** (or **Update icon pack**). Approve installation if Android asks.
-3. Open **⋮ → Choose in launcher** and select **IconGen Translucent Icons** once.
+3. Tap **Choose in launcher** and select **IconGen Translucent Icons**. If you reinstalled IconGen and the old pack has a different signing key, **Replace old icon pack** asks Android to remove just that pack before installing the new one.
 
 After updating IconGen, update the pack once. Generated artwork is mapped to launcher activities; package-level system icons keep their original artwork.
 
-The automation switches control app updates, theme changes, and optional notifications. App updates rebuild, install, and apply the pack; if approval is required, its notification opens Android’s installer directly. Theme changes refresh the pack without rebuilding.
+App updates skip installation when the installed pack already has the same launcher entries and day/night icons. Theme changes and **⋮ → Refresh icons** reload the selected pack without rebuilding it. Neither switches away from another pack. Use **⋮ → Build details → Copy diagnostics** to share refresh status.
 
 Automatic pack updates wait 5 seconds for app changes to settle, or 30 seconds during a burst. Manual generation skips the quiet period, but both wait out Android’s silent-install cooldown after a successful pack update. Pending work recovers after restart. New app updates can supersede generation, not an installation already in progress.
 
