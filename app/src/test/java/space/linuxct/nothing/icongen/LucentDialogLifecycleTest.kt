@@ -18,7 +18,7 @@ import org.robolectric.annotation.LooperMode
 @Config(application = Application::class, sdk = [35])
 @LooperMode(LooperMode.Mode.PAUSED)
 class LucentDialogLifecycleTest {
-    @Test fun destroyingOwnerImmediatelyRemovesEverySharedDialogWindow() {
+    @Test fun openingAnotherDialogReplacesThePreviousWindowAndDestroyClosesTheLast() {
         val controller = Robolectric.buildActivity(AppCompatActivity::class.java)
         controller.get().setTheme(R.style.Theme_NothingIconGenerator)
         val activity = controller.setup().get()
@@ -31,8 +31,10 @@ class LucentDialogLifecycleTest {
         shadowOf(Looper.getMainLooper()).idle()
         val windows = dialogs.map { requireNotNull(it.window).decorView }
         try {
-            dialogs.forEach { assertTrue(it.isShowing) }
-            windows.forEach { assertTrue(it.isAttachedToWindow) }
+            dialogs.dropLast(1).forEach { assertFalse(it.isShowing) }
+            windows.dropLast(1).forEach { assertFalse(it.isAttachedToWindow) }
+            assertTrue(dialogs.last().isShowing)
+            assertTrue(windows.last().isAttachedToWindow)
         } finally {
             controller.pause().stop().destroy()
         }
@@ -40,7 +42,7 @@ class LucentDialogLifecycleTest {
         windows.forEach { assertFalse(it.isAttachedToWindow) }
     }
 
-    @Test fun destroyingOwnerInterruptsAnimatedDismissWithoutWaitingForItsEndAction() {
+    @Test fun dismissRemovesTheWindowBeforeStartingTheNextAction() {
         val controller = Robolectric.buildActivity(AppCompatActivity::class.java)
         controller.get().setTheme(R.style.Theme_NothingIconGenerator)
         val activity = controller.setup().get()
@@ -48,7 +50,8 @@ class LucentDialogLifecycleTest {
         val window = requireNotNull(dialog.window).decorView
         try {
             dialog.dismiss()
-            assertTrue(dialog.isShowing)
+            assertFalse(dialog.isShowing)
+            assertFalse(window.isAttachedToWindow)
         } finally {
             controller.pause().stop().destroy()
         }

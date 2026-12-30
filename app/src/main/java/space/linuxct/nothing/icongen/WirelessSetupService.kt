@@ -23,6 +23,7 @@ class WirelessSetupService : Service() {
         const val PREFS = "wireless_setup"
         private const val KEY_STATUS = "status"
         private const val KEY_RUNNING = "running"
+        private const val KEY_PAIRED = "update_pairing_complete"
         private const val CHANNEL = "wireless_setup_v1"
         private const val NOTIFICATION_ID = 1025
         private const val ACTION_START = "space.linuxct.nothing.icongen.wireless.START"
@@ -41,6 +42,8 @@ class WirelessSetupService : Service() {
             val intent = Intent(app, WirelessSetupService::class.java).setAction(ACTION_START)
                 .putExtra(EXTRA_PAIR_ONLY, pairOnly)
             try {
+                app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .remove(KEY_PAIRED).remove(KEY_STATUS).apply()
                 app.startForegroundService(intent)
                 return true
             } catch (error: RuntimeException) {
@@ -56,20 +59,15 @@ class WirelessSetupService : Service() {
             context.applicationContext.stopService(Intent(context, WirelessSetupService::class.java))
         }
 
-        fun status(context: Context, forAppUpdate: Boolean = false): String {
+        fun status(context: Context): String {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val message = if (!active && prefs.getBoolean(KEY_RUNNING, false)) {
+            return if (!active && prefs.getBoolean(KEY_RUNNING, false)) {
                 "The previous setup ended. Start setup again and use a fresh pairing-code dialog."
             } else prefs.getString(KEY_STATUS, INITIAL_STATUS) ?: INITIAL_STATUS
-            if (forAppUpdate && !active) {
-                return if (prefs.getBoolean(EXTRA_PAIR_ONLY, false)) {
-                    "Last update setup: $message\nEvery update requires a fresh authenticated connection."
-                } else {
-                    "Enable Wireless debugging or pair IconGen again for updates. Previous Settings setup does not verify an update connection."
-                }
-            }
-            return message
         }
+
+        fun updatePairingCompleted(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAIRED, false)
 
         fun isRunning(context: Context): Boolean = active &&
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_RUNNING, false)
@@ -142,7 +140,6 @@ class WirelessSetupService : Service() {
         when (intent?.action) {
             ACTION_START -> if (!started) {
                 pairOnly = intent.getBooleanExtra(EXTRA_PAIR_ONLY, false)
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(EXTRA_PAIR_ONLY, pairOnly).apply()
                 started = true
                 handler.postDelayed(sessionTimeout, SESSION_TIMEOUT_MS)
                 discovery = WirelessAdbDiscovery(
@@ -434,6 +431,9 @@ class WirelessSetupService : Service() {
         if (finished) return
         finished = true
         release()
+        if (pairOnly && resultKind == IconPackBuildService.ResultKind.SUCCESS) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAIRED, true).apply()
+        }
         record(message, false)
         if (resultTitle != null) IconPackBuildService.postResult(this, resultTitle, message, resultKind)
         stopSelf()

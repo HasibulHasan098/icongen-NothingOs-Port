@@ -84,10 +84,11 @@ class IconRefreshTest {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
             activity.get().window.decorView.allViews.single { it.contentDescription == "More options" }.performClick()
-            val menu = ShadowDialog.getLatestDialog().window!!.decorView.allViews.filterIsInstance<TextView>().toList()
-            assertTrue(menu.any { it.text == "Refresh icons" })
-            val details = menu.single { it.text == "Build details" }
-            ((details.parent as android.view.View).parent as android.view.View).performClick()
+            val options = ShadowDialog.getLatestDialog()
+            val menu = options.window!!.decorView.allViews
+            assertTrue(menu.filterIsInstance<TextView>().any { it.text == "Refresh icons" })
+            menu.single { it.contentDescription == "Build details" }.performClick()
+            assertFalse(options.isShowing)
             val dialog = ShadowDialog.getLatestDialog().window!!.decorView
             dialog.allViews.filterIsInstance<Button>().single { it.text == "Copy diagnostics" }.performClick()
             val copied = app.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()

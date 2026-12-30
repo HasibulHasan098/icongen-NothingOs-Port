@@ -101,6 +101,16 @@
         </receiver>
 
         <activity
+            android:name=".SetupActivity"
+            android:exported="false"
+            android:resizeableActivity="true" />
+
+        <activity
+            android:name=".SettingsAccessActivity"
+            android:exported="false"
+            android:resizeableActivity="true" />
+
+        <activity
             android:name=".OnboardingActivity"
             android:exported="false"
             android:resizeableActivity="true" />

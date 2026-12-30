@@ -17,9 +17,9 @@ class OnboardingActivity : AppCompatActivity() {
     private lateinit var ui: LucentUi
     private val prefs by lazy { OnboardingState.preferences(this) }
     private var error: String? = null
+    private var renderedStep: OnboardingState.Step? = null
     private val accessLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         IconPackSelectionJobService.scheduleAfterAccessChange(this)
-        render()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,7 +32,6 @@ class OnboardingActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = back()
         })
-        render()
     }
 
     override fun onResume() {
@@ -64,8 +63,16 @@ class OnboardingActivity : AppCompatActivity() {
         val draft = OnboardingState.draft(this)
         val step = OnboardingState.step(this)
         val steps = OnboardingState.steps(draft)
+        val offset = if (renderedStep == step) findViewById<View>(android.R.id.list)?.scrollY ?: 0 else 0
+        renderedStep = step
         val root = ui.screen(this)
-        ui.header(root, "Setup", "${steps.indexOf(step) + 1} of ${steps.size} · Your choices are saved", back = ::back)
+        ui.header(root, "Setup", back = ::back)
+        val current = steps.indexOf(step) + 1
+        ui.add(root, ui.progressBar().apply {
+            max = steps.size
+            progress = current
+            contentDescription = "Step $current of ${steps.size}"
+        }, 12)
         error?.let { ui.add(root, ui.text(it, 14f), 16) }
         when (step) {
             OnboardingState.Step.WELCOME -> welcome(root)
@@ -76,6 +83,7 @@ class OnboardingActivity : AppCompatActivity() {
             OnboardingState.Step.SETTINGS -> settings(root)
             OnboardingState.Step.READY -> ready(root, draft)
         }
+        if (offset > 0) root.post { (root.parent as? View)?.scrollTo(0, offset) }
     }
 
     private fun section(root: LinearLayout, title: String, description: String): LinearLayout {
@@ -87,17 +95,14 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun welcome(root: LinearLayout) {
-        val card = section(root, "Make it Lucent", "Making your apps a bit more Lucent!")
-        ui.add(card, ui.text("Choose what runs automatically, allow installation, then set up only the access your choices need. Nothing is generated during setup.", 14f), 20)
-        ui.add(card, ui.text("Android may ask you to review permissions. Follow its prompts, then return to setup. Installation and Settings access are separate steps.", 13f, muted = true), 16)
+        val card = section(root, "Nothing IconGen", "Create translucent icons for Nothing Launcher.")
+        ui.add(card, ui.text("Choose what runs automatically, then grant the access those features need. You’ll create your pack after setup."), 16)
         ui.add(root, ui.button("Start setup", primary = true, action = ::next), 20)
         ui.add(root, ui.text("You can leave at any time. Setup resumes where you stopped.", 12f, muted = true), 12)
     }
 
     private fun features(root: LinearLayout, draft: OnboardingState.Draft) {
-        section(root, "Choose your features", "Changes take effect when you finish. You can change them later in IconGen.")
-        val choices = ui.column()
-        ui.add(root, choices, 16)
+        section(root, "Choose your features", "Changes take effect when you finish setup.")
         fun save(change: (OnboardingState.Draft) -> OnboardingState.Draft) {
             val previous = OnboardingState.draft(this)
             val updated = change(previous)
@@ -107,30 +112,33 @@ class OnboardingActivity : AppCompatActivity() {
             }
             if (previous.notifications != updated.notifications) prefs.edit().remove("notifications_deferred").commit()
         }
-        ui.toggle(choices, "App updates", "Update the pack when an app’s icons or launcher entries change.", draft.appUpdates, first = true) {
-            save { current -> current.copy(appUpdates = it) }
+        ui.group(root) { choices ->
+            ui.toggle(choices, Feature.APPS, draft.appUpdates) {
+                save { current -> current.copy(appUpdates = it) }
+            }
+            ui.toggle(choices, Feature.THEME, draft.themeChanges) {
+                save { current -> current.copy(themeChanges = it) }
+            }
+            ui.toggle(choices, Feature.ALERTS, draft.notifications) {
+                save { current -> current.copy(notifications = it) }
+            }
+            ui.toggle(choices, Feature.RELEASES, draft.appReleaseUpdates) {
+                save { current -> current.copy(appReleaseUpdates = it) }
+            }
         }
-        ui.toggle(choices, "Theme changes", "Refresh selected icons when light or dark mode changes; no rebuild needed.", draft.themeChanges) {
-            save { current -> current.copy(themeChanges = it) }
-        }
-        ui.toggle(choices, "IconGen updates", "Check GitHub for newer stable releases about once a day. Notifications can open an available update. Installation requires you to choose Update now and needs paired Wireless debugging.", draft.appReleaseUpdates) {
-            save { current -> current.copy(appReleaseUpdates = it) }
-        }
-        ui.toggle(choices, "Notifications", "Optional build progress and results. Not required for app-update detection.", draft.notifications, last = true) {
-            save { current -> current.copy(notifications = it) }
-        }
-        ui.add(root, ui.text("Only Theme changes keeps a background theme-monitor service running, with Android’s required silent notification. With it off, that service and its notification stop. App updates work independently. Wireless pairing and IconGen installation use separate temporary service notifications. Settings grants alone do not authorize IconGen installation; Wireless debugging may be off when you are not using the updater.", 13f, muted = true), 16)
+        ui.add(root, ui.text("Only theme detection keeps a silent notification running. App updates work independently.", 13f, muted = true), 10)
+        ui.add(root, ui.text("Updates install only when you tap Update now. Pairing and installation use Wireless debugging and temporary notifications. You can turn debugging off afterward.", 13f, muted = true), 10)
         ui.add(root, ui.button("Continue", primary = true, action = ::next), 20)
     }
 
     private fun installation(root: LinearLayout) {
         val allowed = InstallAccess.canInstall(this)
-        val card = section(root, "Install your icon pack", "IconGen creates an APK on this phone. Allow IconGen as an installation source so Android can install that generated icon pack. You still approve the first installation.")
-        status(card, if (allowed) "Installation access is allowed" else "Installation access is not allowed")
+        val card = section(root, "Icon pack installation", "IconGen creates a pack on this phone. Android needs your approval for the first install.")
+        status(card, if (allowed) "Installation allowed" else "Installation not allowed")
         if (allowed) {
             ui.add(root, ui.button("Continue", primary = true, action = ::next), 20)
         } else {
-            ui.add(card, ui.text("Tap Allow installation, enable Allow from this source in Android Settings, then return here. If your device administrator blocks this access, you can finish setup and resolve it later.", 13f, muted = true), 12)
+            ui.add(card, ui.text("Turn on “Allow from this source” in Android Settings, then return here. If your administrator blocks it, choose Set up later.", muted = true), 12)
             ui.add(root, ui.button("Allow installation", primary = true) { openAccess(InstallAccess.settingsIntent(this)) }, 20)
             ui.add(root, ui.button("Set up later") {
                 defer("Installation is still blocked", "Your pack cannot be installed or updated until you allow installation. Your selected features will stay selected.", "install_deferred")
@@ -159,12 +167,12 @@ class OnboardingActivity : AppCompatActivity() {
         // With targetSdk 22 Android, not a runtime permission launcher, owns any initial prompt.
         IconPackBuildService.ensureChannels(this)
         val available = NotificationAccessUi.available(this)
-        val card = section(root, "Progress and results", "You chose optional notifications. Allow them to see build progress, installation approval requests, results, and optional update alerts. Declining access does not turn your choice off.")
+        val card = section(root, "Notifications", "Get build progress, approval requests, results and update alerts. Blocking notifications in Android won’t change your choice in IconGen.")
         status(card, if (available) "Notification access is ready" else "Notifications are blocked")
         if (available) {
             ui.add(root, ui.button("Continue", primary = true, action = ::next), 20)
         } else {
-            ui.add(card, ui.text("If Android shows a notification permission prompt, review it. Otherwise open notification settings, allow notifications and the progress/results channels, then return. A blocked channel may require a second visit.", 13f, muted = true), 12)
+            ui.add(card, ui.text("Allow notifications in Android, including the progress and results channels. You may need to enable each channel separately.", muted = true), 12)
             ui.add(root, ui.button("Open notification settings", primary = true) { openAccess(NotificationAccessUi.settingsIntent(this)) }, 20)
             ui.add(root, ui.button("Continue without notifications") {
                 defer("Notifications are unavailable", "Your notification choice stays enabled, but progress and results cannot appear until Android allows them. Wireless pairing, if you choose it, requires its own notification access.", "notifications_deferred")
@@ -173,14 +181,13 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun settings(root: LinearLayout) {
-        val complete = WirelessGrantStatus.read(this).complete
-        val card = section(root, "Apply icons automatically", SettingsAccessUi.EXPLANATION)
-        status(card, SettingsAccessUi.status(this))
-        if (complete) {
-            ui.add(card, ui.text("Both Settings grants are enabled.", 13f, muted = true), 12)
+        val grants = WirelessGrantStatus.read(this)
+        section(root, "Settings access", SettingsAccessUi.EXPLANATION)
+        SettingsAccessUi.GrantRows(ui, root).update(grants)
+        if (grants.complete) {
             ui.add(root, ui.button("Continue", primary = true, action = ::next), 20)
         } else {
-            SettingsAccessUi.addChoices(ui, card, prefs.getBoolean("pc", false),
+            SettingsAccessUi.addChoices(ui, root, prefs.getBoolean("pc", false),
                 onChoice = { prefs.edit().putBoolean("pc", it).commit() },
                 openWireless = { accessLauncher.launch(Intent(this, WirelessDebuggingActivity::class.java)) })
             ui.add(root, ui.button("Check access") { render() }, 16)
@@ -194,7 +201,9 @@ class OnboardingActivity : AppCompatActivity() {
         val missing = missingAccess(draft)
         val card = section(root, if (missing.isEmpty()) "Ready for IconGen" else "Ready, with access deferred",
             "Finish setup to save your choices and open IconGen. This does not start a build.")
-        ui.add(card, ui.text("App updates: ${if (draft.appUpdates) "on" else "off"}\nTheme changes: ${if (draft.themeChanges) "on" else "off"}\nOptional notifications: ${if (draft.notifications) "on" else "off"}\nIconGen updates: ${if (draft.appReleaseUpdates) "on" else "off"}", 14f), 16)
+        ui.add(card, ui.text("App updates: ${if (draft.appUpdates) "on" else "off"}\nTheme changes: ${if (draft.themeChanges) "on" else "off"}\nNotifications: ${if (draft.notifications) "on" else "off"}\nUpdate checks: ${if (draft.appReleaseUpdates) "on" else "off"}", 14f).apply {
+            setLineSpacing(ui.dp(6).toFloat(), 1f)
+        }, 16)
         if (missing.isNotEmpty()) ui.add(card, ui.text(missing.joinToString("\n") { "• ${it.second}" }, 13f), 16)
         val pending = IconPackInstaller.pendingApk(this) != null
         val installed = try {
@@ -218,7 +227,7 @@ class OnboardingActivity : AppCompatActivity() {
     private fun defer(title: String, message: String, key: String) {
         ui.dialog(this, title) { content, dialog ->
             ui.add(content, ui.text(message, 14f))
-            ui.add(content, ui.button("I understand · continue", primary = true) {
+            ui.add(content, ui.button("Continue without access", primary = true) {
                 prefs.edit().putBoolean(key, true).commit()
                 dialog.dismiss()
                 next()
