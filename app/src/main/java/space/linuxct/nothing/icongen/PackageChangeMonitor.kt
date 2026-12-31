@@ -75,7 +75,8 @@ object PackageChangeMonitor {
     }
 
     /** Package/profile identities deliberately exclude components, theme and permission state. */
-    internal fun identities(context: Context): Map<String, String> = scanIdentities(context).records
+    internal fun identities(context: Context): Map<String, String> =
+        scanIdentities(context).records + PrivilegedAppIconCache.identities(context)
 
     private data class IdentityInventory(
         val records: Map<String, String>,
@@ -121,10 +122,13 @@ object PackageChangeMonitor {
     /** An inaccessible profile is unknown, not an authoritative empty installation inventory. */
     private fun observedIdentities(context: Context): Map<String, String> {
         val inventory = scanIdentities(context)
-        if (inventory.unavailable.isEmpty() && !inventory.profilesUnavailable) return inventory.records
+        val cached = PrivilegedAppIconCache.identities(context)
+        if (inventory.unavailable.isEmpty() && !inventory.profilesUnavailable) {
+            return inventory.records + cached
+        }
         val records = inventory.records.toMutableMap()
         val previous = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(OBSERVED, null)?.let(::JSONObject) ?: return records
+            .getString(OBSERVED, null)?.let(::JSONObject) ?: return records.apply { putAll(cached) }
         for (key in previous.keys()) {
             val profile = key.substringBefore(':').toLongOrNull() ?: continue
             if (profile in inventory.unavailable ||
@@ -132,6 +136,7 @@ object PackageChangeMonitor {
                 records.putIfAbsent(key, previous.getString(key))
             }
         }
+        records.putAll(cached)
         return records
     }
 

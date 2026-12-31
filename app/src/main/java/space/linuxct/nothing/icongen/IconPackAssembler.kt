@@ -29,7 +29,7 @@ object IconPackAssembler {
     }
     internal const val MIN_SDK = 33
     internal const val TARGET_SDK = 37
-    internal const val PACKAGE_NAME = "com.nothing.icongen.pack"
+    internal const val PACKAGE_NAME = "com.lunaris.icongen.pack"
     const val COMPILE_DIR_PREFIX = "apk_compile_"
 
     data class PackEntry(
@@ -211,8 +211,6 @@ object IconPackAssembler {
 
     <uses-sdk android:minSdkVersion="$MIN_SDK" android:targetSdkVersion="$TARGET_SDK" />
 
-    <uses-feature android:name="com.nothing.feature.OS.V2_0" android:required="true" />
-
     <application
         android:label="@string/app_label"
         android:icon="@mipmap/ic_launcher"
@@ -225,6 +223,10 @@ object IconPackAssembler {
             android:label="@string/app_label">
             <intent-filter>
                 <action android:name="org.adw.launcher.THEMES" />
+                <action android:name="com.novalauncher.THEME" />
+                <action android:name="com.teslacoilsw.launcher.THEME" />
+                <action android:name="com.anddoes.launcher.THEME" />
+                <action android:name="com.actionlauncher.ACTION_ICONPACK" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>

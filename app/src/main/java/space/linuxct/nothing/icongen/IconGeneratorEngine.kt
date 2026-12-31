@@ -63,6 +63,7 @@ object IconGeneratorEngine {
             }
             cancellation.checkpoint()
             cache.checkEnvironment()
+            cache.checkCustomSources()
             if (sourceSnapshot != PackageChangeMonitor.identities(context)) {
                 throw IOException("Installed apps changed while preparing the icon pack")
             }
@@ -80,6 +81,7 @@ object IconGeneratorEngine {
             )
             cancellation.checkpoint()
             cache.checkEnvironment()
+            cache.checkCustomSources()
             val current = PackageChangeMonitor.identities(context)
             if (sourceSnapshot != current) throw IOException("Installed apps changed while preparing the icon pack")
             if (dirtySnapshot.entries.isNotEmpty()) {
@@ -99,10 +101,7 @@ object IconGeneratorEngine {
             }
             return installed?.let { version ->
                 val changed = BuildCoordinator.changedPackages(context)
-                // #7: a replaced launcher activity can lose its themed bitmap even if its
-                // artwork didn't change. Non-launchable packages have nothing to reload.
-                val refresh = changed.isEmpty() || NothingLauncherCompatibility.PACKAGE in changed ||
-                    apps.any { it.sourcePackage in changed }
+                val refresh = changed.isEmpty() || apps.any { it.sourcePackage in changed }
                 IconPackBuildService.Outcome.Unchanged(version, refresh)
             }
         } finally {

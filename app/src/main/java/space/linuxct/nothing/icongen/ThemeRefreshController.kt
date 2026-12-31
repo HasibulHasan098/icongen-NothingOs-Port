@@ -34,7 +34,7 @@ object ThemeRefreshController {
             restorationPending(context) && !canWriteSettings(context) ->
                 "Icon selector recovery needs Modify system settings access"
             isPackInstalled(context) && !IconPackSelector.isSelected(context) ->
-                "IconGen isn’t selected in Nothing Launcher"
+                "Select IconGen in your launcher's icon-pack settings to use the generated icons"
             IconPackInstaller.pendingReapplyVersion(context) != null && !canWriteSettings(context) ->
                 "Installed icon pack reapply paused: allow Modify system settings"
             IconPackInstaller.pendingReapplyVersion(context) != null &&

@@ -29,6 +29,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var workControls: LinearLayout
     private lateinit var setupRow: LucentRow
     private lateinit var releaseChecks: LucentToggle
+    private lateinit var inventoryStatus: TextView
+    private lateinit var inventoryWirelessSetup: Button
     private var details = ""
     private var updateConsentDialog: android.app.Dialog? = null
     private var manualUpdateDialog: android.app.Dialog? = null
@@ -46,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private var activityResumed = false
     private var resumingInstall = false
     private var refreshingIcons = false
+    private var inventoryScanRunning = false
     private val setupPrefs by lazy { getSharedPreferences("permission_setup", MODE_PRIVATE) }
 
     companion object {
@@ -110,9 +113,7 @@ class MainActivity : AppCompatActivity() {
             when (BuildCoordinator.state.phase) {
                 BuildCoordinator.Phase.WAITING_CONFIRMATION, BuildCoordinator.Phase.WAITING_PERMISSION ->
                     requestOperation(ACTION_INSTALL)
-                else -> if (ThemeRefreshController.isPackInstalled(this) && !IconPackSelector.isSelected(this)) {
-                    selectInLauncherSettings()
-                } else requestOperation(ACTION_GENERATE)
+                else -> requestOperation(ACTION_GENERATE)
             }
         }
         btnStopGeneration.setOnClickListener {
@@ -124,6 +125,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addPreferences(root: LinearLayout) {
+        ui.group(root, "Appearance") { appearance ->
+            ui.row(appearance, "Customize icon appearance", Glyph.PACK, "Wallpaper color and per-icon opacity") {
+                startActivity(Intent(this, IconAppearanceActivity::class.java))
+            }
+        }
         ui.group(root, "Automation") { automation ->
             val apps = getSharedPreferences(PackageChangeReceiver.PREFS, MODE_PRIVATE)
             ui.toggle(automation, Feature.APPS, apps.getBoolean(PackageChangeReceiver.KEY_ENABLED, true)) { checked ->
@@ -185,7 +191,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun createHome() {
         val root = ui.screen(this)
-        ui.header(root, "Nothing IconGen", menu = ::showMoreOptions)
+        ui.header(root, "IconGen", menu = ::showMoreOptions)
         ui.add(root, ui.text("Making your apps a bit more Lucent!", 13f, muted = true), 6)
         val main = ui.card()
         ui.add(main, ui.text(getString(R.string.icon_pack_name), 15f).apply {
@@ -212,7 +218,145 @@ class MainActivity : AppCompatActivity() {
         workControls.addView(btnStopGeneration, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ui.dp(12) })
         ui.add(main, workControls, 8)
         ui.add(root, main, 22)
+        ui.group(root, "Find every launchable app") { inventory ->
+            ui.row(
+                inventory, "Scan with Shizuku", Glyph.SETUP,
+                "Shizuku must be installed and running. No root is needed when started with Wireless debugging.",
+            ) { scanWithShizuku() }
+            ui.row(
+                inventory, "Scan with Wireless ADB", Glyph.WIFI,
+                "Uses IconGen’s pairing for a read-only scan. No Settings grants.",
+            ) { scanWithWirelessAdb() }
+        }
+        inventoryStatus = ui.text(
+            "These scans add apps Android hides from IconGen to Customize icon appearance and new icon packs.",
+            13f, muted = true,
+        ).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        ui.add(root, inventoryStatus, 8)
+        inventoryWirelessSetup = ui.button("Pair or reconnect for app scan") {
+            openInventoryWirelessSetup()
+        }.apply { visibility = View.GONE }
+        ui.add(root, inventoryWirelessSetup, 8)
         addPreferences(root)
+    }
+
+    private fun scanWithShizuku() {
+        if (!ShizukuInventoryAccess.isSupported()) {
+            inventoryStatus.text = "Shizuku app-list scanning requires Android 7.0 or later."
+            return
+        }
+        if (!ShizukuInventoryAccess.isRunning()) {
+            val shizukuIntent = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+            ui.dialog(this, "Start Shizuku") { content, dialog ->
+                ui.add(content, ui.text(
+                    if (shizukuIntent == null) {
+                        "Install Shizuku, then start it using Android’s Wireless debugging. IconGen does not ask for root. Return here and scan again."
+                    } else {
+                        "Open Shizuku and start it using Android’s Wireless debugging. IconGen does not ask for root. Return here and scan again."
+                    },
+                ))
+                ui.add(content, ui.button(if (shizukuIntent == null) "Shizuku setup" else "Open Shizuku") {
+                    try {
+                        if (shizukuIntent == null) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/")))
+                        } else {
+                            startActivity(shizukuIntent)
+                        }
+                    } catch (_: ActivityNotFoundException) {
+                        inventoryStatus.text = "Open shizuku.rikka.app in a browser to install and start Shizuku."
+                    }
+                    dialog.dismiss()
+                }, 16)
+                ui.add(content, ui.button("Done") { dialog.dismiss() }, 8)
+            }
+            return
+        }
+        if (ShizukuInventoryAccess.hasPermission()) {
+            runInventoryScan("Shizuku", "IconGen is already authorized in Shizuku. Scanning all launchable apps…") {
+                ShizukuLauncherQuery(this)
+            }
+            return
+        }
+        inventoryStatus.text = "Waiting for you to authorize IconGen in Shizuku."
+        try {
+            ShizukuInventoryAccess.requestPermission()
+        } catch (error: RuntimeException) {
+            inventoryStatus.text = "Could not request Shizuku access: ${error.message ?: "try starting Shizuku again."}"
+        }
+    }
+
+    private fun scanWithWirelessAdb() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            inventoryStatus.text = "Wireless ADB app-list scanning requires Android 11 or later."
+            return
+        }
+        if (!WirelessAdbAccess.hasIdentity(this)) {
+            openInventoryWirelessSetup()
+            return
+        }
+        try {
+            AppSelfUpdater.requireWirelessDebuggingNotDisabled(this)
+        } catch (_: IllegalStateException) {
+            openInventoryWirelessSetup()
+            return
+        }
+        runInventoryScan("Wireless ADB") { WirelessAdbLauncherQuery(this) }
+    }
+
+    private fun openInventoryWirelessSetup() {
+        startActivity(Intent(this, WirelessDebuggingActivity::class.java)
+            .putExtra(WirelessDebuggingActivity.EXTRA_FOR_INVENTORY, true))
+    }
+
+    private fun runInventoryScan(
+        method: String,
+        statusMessage: String = "Scanning all launchable apps with $method…",
+        query: () -> PrivilegedLauncherQuery,
+    ) {
+        if (inventoryScanRunning) return
+        inventoryScanRunning = true
+        inventoryStatus.text = statusMessage
+        inventoryWirelessSetup.visibility = View.GONE
+        Thread({
+            val result = try {
+                Result.success(PrivilegedInventoryScanner.refresh(applicationContext, query()))
+            } catch (error: Exception) {
+                Log.e(TAG, "$method app inventory scan failed", error)
+                Result.failure<Int>(error)
+            }
+            onUi {
+                if (isFinishing || isDestroyed) return@onUi
+                inventoryScanRunning = false
+                inventoryStatus.text = result.fold(
+                    onSuccess = { count ->
+                        inventoryWirelessSetup.visibility = View.GONE
+                        if (count == 0) {
+                            "Scan complete. Android already shows every launchable app to IconGen."
+                        } else {
+                            "Scan complete: added $count hidden app${if (count == 1) "" else "s"}. " +
+                                "They are now available in Customize icon appearance and the next icon pack."
+                        }
+                    },
+                    onFailure = { error ->
+                        inventoryWirelessSetup.visibility =
+                            if (method == "Wireless ADB") View.VISIBLE else View.GONE
+                        "Could not scan all apps: ${error.message ?: "an unexpected error occurred."}"
+                    },
+                )
+            }
+        }, "IconGen-app-inventory").start()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::ui.isInitialized && ShizukuInventoryAccess.isSupported()) {
+            ShizukuInventoryAccess.listenForPermissionResult { granted ->
+                onUi {
+                    if (granted) runInventoryScan("Shizuku") { ShizukuLauncherQuery(this) }
+                    else inventoryStatus.text = "Shizuku access was not allowed. Approve IconGen in Shizuku to scan all apps."
+                }
+            }
+        }
     }
 
     private fun showMoreOptions() {
@@ -226,18 +370,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             val installed = ThemeRefreshController.isPackInstalled(this)
-            val chosen = installed && IconPackSelector.isSelected(this)
             val idle = !BuildCoordinator.state.isRunning && BuildCoordinator.state.phase != BuildCoordinator.Phase.QUEUED &&
                 !IconPackInstaller.hasPendingOperation(this)
-            if (chosen && idle && !refreshingIcons) {
-                option("Refresh icons", Glyph.REFRESH, "Reload without rebuilding", navigate = false, action = ::refreshIcons)
-            }
-            if (installed && !chosen && idle) {
+            if (installed && idle) {
+                option("How to select the pack", Glyph.PACK, action = ::showLauncherSelectionHelp)
                 option("Rebuild icon pack", Glyph.REFRESH, "Keep your launcher selection", navigate = false) {
                     requestOperation(ACTION_GENERATE)
                 }
-            } else {
-                option("Choose in launcher", Glyph.PACK, action = ::selectInLauncherSettings)
             }
             if (builtApk?.isFile == true && idle) {
                 option("Reinstall icon pack", Glyph.INSTALL, "Use the last build", navigate = false) {
@@ -473,7 +612,7 @@ class MainActivity : AppCompatActivity() {
                     renderBuildState(BuildCoordinator.state)
                     val message = when {
                         success -> "Icons refreshed"
-                        !IconPackSelector.isSelected(this) -> "Choose IconGen in Nothing Launcher first"
+                        !IconPackSelector.isSelected(this) -> "Select IconGen in Lunaris Launcher settings first"
                         else -> "Couldn’t refresh icons. Check Settings access in Setup."
                     }
                     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -644,13 +783,11 @@ class MainActivity : AppCompatActivity() {
         val pending = state.phase == BuildCoordinator.Phase.WAITING_CONFIRMATION || state.phase == BuildCoordinator.Phase.WAITING_PERMISSION
         val working = state.isRunning || state.phase == BuildCoordinator.Phase.QUEUED
         val installed = ThemeRefreshController.isPackInstalled(this)
-        val choose = installed && !working && !pending && !IconPackSelector.isSelected(this)
         val replace = pending && IconPackInstaller.needsReplacement(this)
         btnGenerate.text = when {
             replace -> "Replace old icon pack"
             state.phase == BuildCoordinator.Phase.WAITING_CONFIRMATION -> "Approve installation"
             state.phase == BuildCoordinator.Phase.WAITING_PERMISSION -> "Finish installation"
-            choose -> "Choose in launcher"
             installed || builtApk?.exists() == true -> "Update icon pack"
             else -> "Create icon pack"
         }
@@ -666,8 +803,9 @@ class MainActivity : AppCompatActivity() {
             state.phase == BuildCoordinator.Phase.WAITING_PERMISSION -> "Allow installation to finish your pack"
             state.phase == BuildCoordinator.Phase.WAITING_CONFIRMATION -> "Your pack is ready for approval"
             refreshingIcons && !working -> "Refreshing icons…"
-            choose -> "Not selected in Nothing Launcher"
-            state.phase == BuildCoordinator.Phase.IDLE -> if (installed) "Selected in Nothing Launcher" else "Not installed"
+            state.phase == BuildCoordinator.Phase.IDLE -> if (installed) {
+                "Installed. Select it in your launcher’s icon-pack settings."
+            } else "Not installed"
             state.phase == BuildCoordinator.Phase.STOPPED -> state.message.ifBlank { "Generation stopped" }
             else -> state.message.ifBlank { if (working) "Updating your icon pack…" else "Your icon pack is ready" }
         }
@@ -677,7 +815,7 @@ class MainActivity : AppCompatActivity() {
     private fun showPackReplacement() {
         ui.dialog(this, "Replace old icon pack?") { content, dialog ->
             ui.add(content, ui.text("The old pack has a different signing key, so Android can’t update it in place."))
-            ui.add(content, ui.text("Android will ask you to uninstall only IconGen Translucent Icons. IconGen and your settings stay on this phone. After removal, approve the new pack and select it in Nothing Launcher.", 14f), 12)
+            ui.add(content, ui.text("Android will ask you to uninstall only IconGen Translucent Icons. IconGen and your settings stay on this phone. After removal, approve the new pack and select it in Lunaris Launcher.", 14f), 12)
             ui.add(content, ui.button("Uninstall old pack", primary = true) {
                 dialog.dismiss()
                 Thread {
@@ -801,6 +939,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        ShizukuInventoryAccess.stopListening()
         dismissManualUpdateDialog()
         dismissSelfUpdateDialog()
         IconPackInstaller.statusListener = null
@@ -810,18 +949,14 @@ class MainActivity : AppCompatActivity() {
     private fun onUi(block: () -> Unit) = runOnUiThread(block)
 
 
-    private fun selectInLauncherSettings() {
-        val intent = Intent("com.nothing.launcher.icon_pack_picker").apply {
-            setPackage("com.nothing.launcher")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            startActivity(intent)
-        } catch (_: Exception) {
-            ui.dialog(this, "Choose your icon pack") { content, dialog ->
-                ui.add(content, ui.text("The launcher’s icon pack picker could not be opened. Open Nothing Launcher settings and select your generated IconGen pack manually.", 14f))
-                ui.add(content, ui.button("Done") { dialog.dismiss() }, 20)
-            }
+    private fun showLauncherSelectionHelp() {
+        ui.dialog(this, "Select the icon pack") { content, dialog ->
+            ui.add(content, ui.text(
+                "Open your launcher’s icon or theme settings and select IconGen Translucent Icons. " +
+                    "The launcher controls selection and must support standard third-party icon packs.",
+                14f,
+            ))
+            ui.add(content, ui.button("Done") { dialog.dismiss() }, 20)
         }
     }
 }

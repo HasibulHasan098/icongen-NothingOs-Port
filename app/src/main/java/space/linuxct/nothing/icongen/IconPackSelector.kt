@@ -30,7 +30,7 @@ internal class IconPackSelector(
             if (isSelected(context)) return false
             // Do not defer a re-selection until after the user has left the launcher picker.
             if (install != null) IconPackInstaller.completeReapply(context, install)
-            ThemeRefreshController.recordStatus(context, "IconGen isn’t selected in Nothing Launcher")
+            ThemeRefreshController.recordStatus(context, "Select IconGen in your launcher's icon-pack settings to use the generated icons")
             return true
         }
     }

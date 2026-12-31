@@ -46,10 +46,9 @@ internal object IconRefreshDiagnostics {
         val prefs = prefs(context)
         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("OS: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.DISPLAY} / ${Build.VERSION.INCREMENTAL}")
-        appendLine("Nothing Launcher: ${version(NothingLauncherCompatibility.PACKAGE)}")
         appendLine("IconGen: ${version(context.packageName)}")
         appendLine("Pack installed: $installed")
-        appendLine("Pack selected: ${installed && IconPackSelector.isSelected(context)}")
+        appendLine("Pack selection: managed by the selected launcher")
         appendLine("Theme changes: ${if (ThemeRefreshController.isEnabled(context)) "on" else "off"}")
         if (!prefs.contains(DETECTED)) {
             append("Last theme change: none recorded")

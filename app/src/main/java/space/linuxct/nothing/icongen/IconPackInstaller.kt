@@ -46,10 +46,10 @@ object IconPackInstaller {
     internal fun pendingReapplyVersion(context: Context): Long? =
         prefs(context).getLong(REAPPLY_VERSION, -1).takeIf { it >= 0 }
 
-    internal data class ReapplyRequest(val version: Long, val request: Long, val prepareLauncher: Boolean = true)
+    internal data class ReapplyRequest(val version: Long, val request: Long, val prepareLauncher: Boolean = false)
 
     internal fun needsLauncherPreparation(context: Context): Boolean =
-        prefs(context).getBoolean(PREPARE_LAUNCHER, true)
+        prefs(context).getBoolean(PREPARE_LAUNCHER, false)
 
     /** An updated app can lose its themed bitmap even when its launcher mapping is identical. */
     @Synchronized
@@ -118,7 +118,7 @@ object IconPackInstaller {
         val prefs = prefs(context)
         val reapplyVersion = prefs.getLong(REAPPLY_VERSION, -1)
         val reapplyRequest = prefs.getLong(REAPPLY_REQUEST, 0)
-        val prepare = needsLauncherPreparation(context)
+        val prepare = false
         prefs.edit().clear().apply {
             if (reapplyVersion >= 0) putLong(REAPPLY_VERSION, reapplyVersion).putBoolean(PREPARE_LAUNCHER, prepare)
             putLong(REAPPLY_REQUEST, reapplyRequest)
@@ -400,7 +400,7 @@ object IconPackInstaller {
             .putString(STATUS, resultMessage).remove(CONFIRMATION).apply {
                 if (verified) {
                     putLong(REAPPLY_VERSION, expected)
-                    putBoolean(PREPARE_LAUNCHER, true)
+                    putBoolean(PREPARE_LAUNCHER, false)
                     putLong(REAPPLY_REQUEST, prefs.getLong(REAPPLY_REQUEST, 0) + 1)
                 }
             }.commit()) { "Could not persist installation result" }

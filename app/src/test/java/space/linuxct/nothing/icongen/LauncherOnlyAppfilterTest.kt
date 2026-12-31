@@ -81,6 +81,10 @@ class LauncherOnlyAppfilterTest {
                 ThemeColors.Palette(0xFF272B2D.toInt(), 0x66FFFFFF, false),
             )
             try {
+                val manifest = File(output, "AndroidManifest.xml").readText()
+                assertTrue(manifest.contains("org.adw.launcher.THEMES"))
+                assertTrue(manifest.contains(IconPackAssembler.PACKAGE_NAME))
+                assertTrue(!manifest.contains("com.nothing.feature.OS.V2_0"))
                 val packageFirst = mutableMapOf<String, String>()
                 val activityExact = mutableMapOf<ComponentName, String>()
                 File(output, "res/xml/appfilter.xml").reader().use { reader ->

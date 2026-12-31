@@ -95,7 +95,7 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun welcome(root: LinearLayout) {
-        val card = section(root, "Nothing IconGen", "Create translucent icons for Nothing Launcher.")
+        val card = section(root, "IconGen icon packs", "Create a translucent icon pack for compatible Android launchers.")
         ui.add(card, ui.text("Choose what runs automatically, then grant the access those features need. You’ll create your pack after setup."), 16)
         ui.add(root, ui.button("Start setup", primary = true, action = ::next), 20)
         ui.add(root, ui.text("You can leave at any time. Setup resumes where you stopped.", 12f, muted = true), 12)
@@ -107,7 +107,7 @@ class OnboardingActivity : AppCompatActivity() {
             val previous = OnboardingState.draft(this)
             val updated = change(previous)
             OnboardingState.saveDraft(this, updated)
-            if (previous.appUpdates != updated.appUpdates || previous.themeChanges != updated.themeChanges) {
+            if (previous.appUpdates != updated.appUpdates) {
                 prefs.edit().remove("settings_deferred").remove("background_deferred").commit()
             }
             if (previous.notifications != updated.notifications) prefs.edit().remove("notifications_deferred").commit()
@@ -116,9 +116,6 @@ class OnboardingActivity : AppCompatActivity() {
             ui.toggle(choices, Feature.APPS, draft.appUpdates) {
                 save { current -> current.copy(appUpdates = it) }
             }
-            ui.toggle(choices, Feature.THEME, draft.themeChanges) {
-                save { current -> current.copy(themeChanges = it) }
-            }
             ui.toggle(choices, Feature.ALERTS, draft.notifications) {
                 save { current -> current.copy(notifications = it) }
             }
@@ -126,7 +123,7 @@ class OnboardingActivity : AppCompatActivity() {
                 save { current -> current.copy(appReleaseUpdates = it) }
             }
         }
-        ui.add(root, ui.text("Only theme detection keeps a silent notification running. App updates work independently.", 13f, muted = true), 10)
+        ui.add(root, ui.text("IconGen creates a standard icon pack. Select it from your launcher’s icon-pack settings; the launcher must support third-party icon packs.", 13f, muted = true), 10)
         ui.add(root, ui.text("Updates install only when you tap Update now. Pairing and installation use Wireless debugging and temporary notifications. You can turn debugging off afterward.", 13f, muted = true), 10)
         ui.add(root, ui.button("Continue", primary = true, action = ::next), 20)
     }
@@ -201,7 +198,7 @@ class OnboardingActivity : AppCompatActivity() {
         val missing = missingAccess(draft)
         val card = section(root, if (missing.isEmpty()) "Ready for IconGen" else "Ready, with access deferred",
             "Finish setup to save your choices and open IconGen. This does not start a build.")
-        ui.add(card, ui.text("App updates: ${if (draft.appUpdates) "on" else "off"}\nTheme changes: ${if (draft.themeChanges) "on" else "off"}\nNotifications: ${if (draft.notifications) "on" else "off"}\nUpdate checks: ${if (draft.appReleaseUpdates) "on" else "off"}", 14f).apply {
+        ui.add(card, ui.text("App updates: ${if (draft.appUpdates) "on" else "off"}\nTheme variants: provided by the launcher when supported\nNotifications: ${if (draft.notifications) "on" else "off"}\nUpdate checks: ${if (draft.appReleaseUpdates) "on" else "off"}", 14f).apply {
             setLineSpacing(ui.dp(6).toFloat(), 1f)
         }, 16)
         if (missing.isNotEmpty()) ui.add(card, ui.text(missing.joinToString("\n") { "• ${it.second}" }, 13f), 16)
@@ -211,9 +208,9 @@ class OnboardingActivity : AppCompatActivity() {
             true
         } catch (_: PackageManager.NameNotFoundException) { false }
         val firstAction = when {
-            pending -> "Next: use Finish installation or Approve installation in IconGen to finish the existing pack. Then tap Choose in launcher."
-            installed -> "Your pack is installed. Tap Choose in launcher if it isn’t selected, or Update icon pack to rebuild it."
-            else -> "Next: tap Create icon pack in IconGen and approve Android’s installation. Then tap Choose in launcher and select IconGen Translucent Icons."
+            pending -> "Next: use Finish installation or Approve installation in IconGen to finish the existing pack. Then select it in your launcher’s icon-pack settings."
+            installed -> "Your pack is installed. Select it in your launcher’s icon-pack settings, or update the pack here."
+            else -> "Next: create your pack in IconGen and approve Android’s installation. Then select IconGen Translucent Icons in a launcher that supports icon packs."
         }
         ui.add(card, ui.text(firstAction, 14f), 16)
         ui.add(root, ui.button("Finish setup", primary = true) { finishSetup() }, 20)

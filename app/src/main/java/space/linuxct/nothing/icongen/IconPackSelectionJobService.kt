@@ -82,8 +82,10 @@ class IconPackSelectionJobService : JobService() {
         private fun prepareInstalledPack(context: Context) {
             // The picker reloads parsed external-pack entities in onViewCreated.
             // Settings selection alone only reloads bitmaps from those cached entities.
-            val intent = Intent("com.nothing.launcher.icon_pack_picker")
-                .setPackage("com.nothing.launcher")
+            val intent = Intent().setComponent(ComponentName(
+                "com.android.launcher3",
+                "com.android.launcher3.icons.pack.IconPackSettingsActivity",
+            ))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
                     Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY or
                     Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION)

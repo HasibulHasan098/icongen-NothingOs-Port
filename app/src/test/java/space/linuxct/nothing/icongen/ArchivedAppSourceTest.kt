@@ -3,10 +3,13 @@ package space.linuxct.nothing.icongen
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageInfo
+import android.content.pm.ResolveInfo
 import android.os.Process
 import android.os.UserHandle
 import java.io.File
@@ -83,6 +86,25 @@ class ArchivedAppSourceTest {
         assertTrue(PackageChangeMonitor.isCacheableIdentity(app.sourceIdentity))
         assertTrue(PackageChangeMonitor.identities(context).values.contains(app.sourceIdentity))
         assertNull(PackageChangeMonitor.identity(context, user, "example.uninstalled"))
+    }
+
+    @Test fun packageManagerLaunchActivitiesFillLauncherAppsOmissions() {
+        val name = "example.packagequery"
+        val installed = install(name, File(root, "visible.apk").apply { writeText("visible APK") })
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolveInfo = ResolveInfo().apply {
+            activityInfo = ActivityInfo().apply {
+                packageName = name
+                this.name = "$name.Main"
+                applicationInfo = installed.applicationInfo
+            }
+        }
+        shadowOf(context.packageManager).addResolveInfoForIntent(intent, resolveInfo)
+
+        val app = AppScanner.inventory(context).apps.single { it.sourcePackage == name }
+
+        assertEquals("$name/$name.Main", app.componentName)
+        assertEquals(PackageChangeMonitor.identity(context, user, name), app.sourceIdentity)
     }
 
     @Test fun rearchivingAndRestorationInvalidateTheRetainedIconIdentity() {

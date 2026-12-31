@@ -336,7 +336,7 @@ private class LucentDialog(activity: AppCompatActivity, private val onClose: (Di
 
 internal enum class Feature(val title: String, val detail: String) {
     APPS("App updates", "Rebuild when app icons change"),
-    THEME("Theme changes", "Follow light and dark mode"),
+    THEME("Theme refresh", "Optional refresh for compatible launcher integrations"),
     ALERTS("Notifications", "Progress, results and update alerts"),
     RELEASES("Update checks", "Check GitHub daily for stable releases"),
 }

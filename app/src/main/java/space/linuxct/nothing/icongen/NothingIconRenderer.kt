@@ -20,10 +20,7 @@ class LauncherGlyphs(val normal: Bitmap, val light: Bitmap? = null) {
 }
 
 /** Renders monochrome glyphs without executing code from the installed launcher. */
-class NothingIconRenderer(context: Context) : AutoCloseable {
-    init {
-        NothingLauncherCompatibility.requireSupported(context)
-    }
+class NothingIconRenderer(@Suppress("UNUSED_PARAMETER") context: Context) : AutoCloseable {
     private val monochrome = PortableMonochrome()
 
     private var closed = false

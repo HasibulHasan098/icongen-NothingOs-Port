@@ -24,6 +24,7 @@ class WirelessSetupService : Service() {
         private const val KEY_STATUS = "status"
         private const val KEY_RUNNING = "running"
         private const val KEY_PAIRED = "update_pairing_complete"
+        private const val KEY_INVENTORY_PAIRED = "inventory_pairing_complete"
         private const val CHANNEL = "wireless_setup_v1"
         private const val NOTIFICATION_ID = 1025
         private const val ACTION_START = "space.linuxct.nothing.icongen.wireless.START"
@@ -32,18 +33,20 @@ class WirelessSetupService : Service() {
         private const val ACTION_STOP = "space.linuxct.nothing.icongen.wireless.STOP"
         private const val CODE_RESULT = "pairing_code"
         private const val EXTRA_PAIR_ONLY = "pair_only"
+        private const val EXTRA_INVENTORY_ONLY = "inventory_only"
         private const val OPERATION_TIMEOUT_MS = 45_000L
         private const val SESSION_TIMEOUT_MS = 180_000L
         private const val INITIAL_STATUS = "Start setup, then open Wireless debugging in Android Settings."
         @Volatile private var active = false
 
-        fun start(context: Context, pairOnly: Boolean = false): Boolean {
+        fun start(context: Context, pairOnly: Boolean = false, inventoryOnly: Boolean = false): Boolean {
             val app = context.applicationContext
             val intent = Intent(app, WirelessSetupService::class.java).setAction(ACTION_START)
                 .putExtra(EXTRA_PAIR_ONLY, pairOnly)
+                .putExtra(EXTRA_INVENTORY_ONLY, inventoryOnly)
             try {
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .remove(KEY_PAIRED).remove(KEY_STATUS).apply()
+                    .remove(KEY_PAIRED).remove(KEY_INVENTORY_PAIRED).remove(KEY_STATUS).apply()
                 app.startForegroundService(intent)
                 return true
             } catch (error: RuntimeException) {
@@ -69,6 +72,9 @@ class WirelessSetupService : Service() {
         fun updatePairingCompleted(context: Context): Boolean =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAIRED, false)
 
+        fun inventoryPairingCompleted(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_INVENTORY_PAIRED, false)
+
         fun isRunning(context: Context): Boolean = active &&
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_RUNNING, false)
     }
@@ -91,6 +97,7 @@ class WirelessSetupService : Service() {
     private var finished = false
     private var paired = false
     private var pairOnly = false
+    private var inventoryOnly = false
     private var pairingEndpoint: WirelessAdbEndpoint? = null
     private var connectEndpoint: WirelessAdbEndpoint? = null
     private var discovery: WirelessAdbDiscovery? = null
@@ -140,6 +147,7 @@ class WirelessSetupService : Service() {
         when (intent?.action) {
             ACTION_START -> if (!started) {
                 pairOnly = intent.getBooleanExtra(EXTRA_PAIR_ONLY, false)
+                inventoryOnly = intent.getBooleanExtra(EXTRA_INVENTORY_ONLY, false)
                 started = true
                 handler.postDelayed(sessionTimeout, SESSION_TIMEOUT_MS)
                 discovery = WirelessAdbDiscovery(
@@ -308,10 +316,17 @@ class WirelessSetupService : Service() {
             handler.postDelayed(connectTimeout, OPERATION_TIMEOUT_MS)
             if (connectEndpoint != null) completeConnection() else render()
         } else if (current.kind == Work.AUTHORIZE) {
-            finish(
-                "Wireless ADB authorization confirmed for IconGen updates. Settings permissions were not changed. Return to IconGen and retry the update with Wireless debugging enabled.",
-                "Wireless update pairing complete", IconPackBuildService.ResultKind.SUCCESS,
-            )
+            if (inventoryOnly) {
+                finish(
+                    "Wireless ADB access is ready for a read-only app scan. Settings permissions were not changed. Return to IconGen and tap Scan with Wireless ADB.",
+                    "Full app scan access ready", IconPackBuildService.ResultKind.SUCCESS,
+                )
+            } else {
+                finish(
+                    "Wireless ADB authorization confirmed for IconGen updates. Settings permissions were not changed. Return to IconGen and retry the update with Wireless debugging enabled.",
+                    "Wireless update pairing complete", IconPackBuildService.ResultKind.SUCCESS,
+                )
+            }
         } else {
             // A successful socket exchange is insufficient: both actual Android grants must agree.
             val actual = WirelessGrantStatus.read(this)
@@ -432,7 +447,9 @@ class WirelessSetupService : Service() {
         finished = true
         release()
         if (pairOnly && resultKind == IconPackBuildService.ResultKind.SUCCESS) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAIRED, true).apply()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().apply {
+                if (inventoryOnly) putBoolean(KEY_INVENTORY_PAIRED, true) else putBoolean(KEY_PAIRED, true)
+            }
         }
         record(message, false)
         if (resultTitle != null) IconPackBuildService.postResult(this, resultTitle, message, resultKind)

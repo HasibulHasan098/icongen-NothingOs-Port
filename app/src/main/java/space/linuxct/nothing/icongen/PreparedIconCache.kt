@@ -19,13 +19,14 @@ internal class PreparedIconCache(
 ) {
     private val configuration = Configuration(context.resources.configuration)
     private val ownIdentity = PackageChangeMonitor.identity(context, Process.myUserHandle(), context.packageName)
-    private val launcherIdentity = PackageChangeMonitor.identity(context, Process.myUserHandle(), "com.nothing.launcher")
     val lightPalette = ThemeColors.resolve(context, false)
     val darkPalette = ThemeColors.resolve(context, true)
+    private val appearanceFingerprint = IconAppearancePreferences.fingerprint(context)
     private val store = PreparedIconStore(root)
+    private val customSources = HashMap<String, String?>()
     val checksums: Map<File, String> get() = store.checksums
     private val environment = store.key(listOf("renderer-encoder-v1", Build.FINGERPRINT, configuration.toString(),
-        ownIdentity.orEmpty(), launcherIdentity.orEmpty()).joinToString("\n"))
+        ownIdentity.orEmpty()).joinToString("\n"))
     private val protected = HashSet<File>()
     var reused = 0
         private set
@@ -38,9 +39,19 @@ internal class PreparedIconCache(
                 cancellation: BuildCoordinator.Cancellation): IconPackAssembler.PackEntry {
         cancellation.checkpoint()
         val group = store.group(app.profileSerial, app.componentName)
-        val source = "$environment\n${app.sourceIdentity}"
-        val lightKey = store.key("$source\nlight:${lightPalette.foreground}:${lightPalette.background}")
-        val darkKey = store.key("$source\ndark:${darkPalette.foreground}:${darkPalette.background}")
+        val customFile = IconAppearancePreferences.customIconFile(context, app.componentName)
+            .takeIf { it.isFile }
+        val customDigest = customFile?.let { AaptResourceCache.digest(it) }
+        customSources[app.componentName] = customDigest
+        val monochromeSource = IconAppearancePreferences.monochromeSource(
+            context, app.componentName, app.sourcePackage,
+        )
+        val source = "$environment\n${app.sourceIdentity}\ncustom:${customDigest.orEmpty()}\nmono:$monochromeSource"
+        val opacity = IconAppearancePreferences.effectiveOpacity(context, app.componentName)
+        val appLightPalette = ThemeColors.resolve(context, false, opacity)
+        val appDarkPalette = ThemeColors.resolve(context, true, opacity)
+        val lightKey = store.key("$source\nlight:${appLightPalette.foreground}:${appLightPalette.background}")
+        val darkKey = store.key("$source\ndark:${appDarkPalette.foreground}:${appDarkPalette.background}")
         var light = store.find(group, lightKey)
         var dark = store.find(group, darkKey)
         if (light != null) protected.add(light.parentFile!!)
@@ -49,7 +60,13 @@ internal class PreparedIconCache(
             val drawable = app.icon
             val reusable = drawable !is Animatable && PackageChangeMonitor.isCacheableIdentity(app.sourceIdentity)
             try {
-                val glyphs = pipeline.glyph(drawable)
+                val glyphs = when {
+                    customFile != null -> CustomIconGlyphs.render(customFile)
+                    monochromeSource -> requireNotNull(CustomIconGlyphs.render(
+                        drawable, preferDominantColor = app.sourcePackage == "app.movio.android",
+                    )) { "No foreground shape was found in the icon for ${app.componentName}" }
+                    else -> pipeline.glyph(drawable)
+                }
                 rendered++
                 try {
                     fun produce(key: String, palette: ThemeColors.Palette): File {
@@ -66,9 +83,9 @@ internal class PreparedIconCache(
                             }.also { encoded++; protected.add(it.parentFile!!) }
                         } finally { bitmap.recycle() }
                     }
-                    if (light == null) light = produce(lightKey, lightPalette)
+                    if (light == null) light = produce(lightKey, appLightPalette)
                     cancellation.checkpoint()
-                    if (dark == null) dark = produce(darkKey, darkPalette)
+                    if (dark == null) dark = produce(darkKey, appDarkPalette)
                 } finally { glyphs.recycle() }
             } finally { app.releaseIcon() }
         } else reused++
@@ -79,8 +96,18 @@ internal class PreparedIconCache(
 
     /** Validate the source again while publication is ordered against Stop/off. */
     private fun checkCurrent(app: AppScanner.AppIcon) {
-        if (PackageChangeMonitor.identity(context, app.userHandle, app.sourcePackage) != app.sourceIdentity) {
+        val sourceUnchanged = if (ArchivedLauncherIcons.isArchiveIdentity(app.sourceIdentity)) {
+            ArchivedLauncherIcons.sourceIsCurrent(context, app.sourceIdentity)
+        } else {
+            PackageChangeMonitor.identity(context, app.userHandle, app.sourcePackage) == app.sourceIdentity
+        }
+        if (!sourceUnchanged) {
             throw IOException("${app.sourcePackage} changed while its icons were being prepared")
+        }
+        val currentCustom = IconAppearancePreferences.customIconFile(context, app.componentName)
+            .takeIf { it.isFile }?.let { AaptResourceCache.digest(it) }
+        if (customSources[app.componentName] != currentCustom) {
+            throw IOException("The custom icon picture for ${app.componentName} changed while it was being prepared")
         }
         checkEnvironment()
     }
@@ -88,10 +115,19 @@ internal class PreparedIconCache(
     fun checkEnvironment() {
         if (configuration != context.resources.configuration ||
             lightPalette != ThemeColors.resolve(context, false) || darkPalette != ThemeColors.resolve(context, true) ||
-            ownIdentity != PackageChangeMonitor.identity(context, Process.myUserHandle(), context.packageName) ||
-            launcherIdentity != PackageChangeMonitor.identity(context, Process.myUserHandle(), "com.nothing.launcher")) {
+            appearanceFingerprint != IconAppearancePreferences.fingerprint(context) ||
+            ownIdentity != PackageChangeMonitor.identity(context, Process.myUserHandle(), context.packageName)) {
             throw IOException("Rendering configuration changed while preparing the icon pack")
         }
+    }
+
+    fun checkCustomSources() {
+        if (customSources.any { (component, digest) ->
+                val current = IconAppearancePreferences.customIconFile(context, component)
+                    .takeIf { it.isFile }?.let { AaptResourceCache.digest(it) }
+                current != digest
+            }
+        ) throw IOException("A custom icon picture changed while preparing the icon pack")
     }
 
     fun prune(inventory: AppScanner.Inventory) {

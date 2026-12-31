@@ -163,6 +163,35 @@ internal class WirelessAdbClient(private val context: Context) {
         }
     }
 
+    internal fun launcherComponents(endpoint: WirelessAdbEndpoint, userId: Int): List<android.content.ComponentName> =
+        LauncherInventoryShellProtocol.parseComponents(
+            executeInventoryQuery(endpoint, LauncherInventoryShellProtocol.componentCommand(userId)),
+        )
+
+    internal fun packageApkPaths(
+        endpoint: WirelessAdbEndpoint,
+        userId: Int,
+        packageNames: Collection<String>,
+    ): Map<String, List<File>> {
+        val result = linkedMapOf<String, List<File>>()
+        for (command in LauncherInventoryShellProtocol.packagePathCommands(userId, packageNames)) {
+            result.putAll(LauncherInventoryShellProtocol.parsePackagePaths(executeInventoryQuery(endpoint, command)))
+        }
+        return result
+    }
+
+    private fun executeInventoryQuery(endpoint: WirelessAdbEndpoint, command: String): String =
+        run(endpoint, requireAdbTls = true) { port ->
+            check(context.packageName == PACKAGE) { "Unexpected application package; inventory was not queried." }
+            val connection = connect(port)
+            try {
+                execute(connection, command)
+            } finally {
+                relay?.close()
+                connection.close()
+            }
+        }
+
     /**
      * The uploaded APK has already been authenticated by the updater. This transport never accepts
      * a caller-supplied shell command, remote filename, or package installer argument.
@@ -283,7 +312,7 @@ internal class WirelessAdbClient(private val context: Context) {
 
     private fun execute(connection: AdbConnection, command: String): String {
         checkCancelled()
-        connection.open("shell:$command; result=\$?; printf '\\nICONGEN_EXIT=%s\\n' \"\$result\"").use { stream ->
+        connection.open("shell:${shellCommand(command)}").use { stream ->
             val output = StringBuilder()
             val bytes = ByteArray(1024)
             val input = stream.openInputStream()
@@ -337,6 +366,12 @@ internal class WirelessAdbClient(private val context: Context) {
     companion object {
         private const val PACKAGE = "space.linuxct.nothing.icongen"
         private val EXIT_MARKER = Regex("(?:^|\\n)ICONGEN_EXIT=(\\d+)\\r?\\n")
+
+        internal fun shellCommand(command: String): String {
+            val body = command.trim().removeSuffix(";").trimEnd()
+            require(body.isNotEmpty()) { "ADB shell command must not be empty." }
+            return "$body; result=\$?; printf '\\nICONGEN_EXIT=%s\\n' \"\$result\""
+        }
     }
 }
 

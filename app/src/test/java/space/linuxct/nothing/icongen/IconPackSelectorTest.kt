@@ -158,15 +158,13 @@ class IconPackSelectorTest {
         assertTrue(manager.activeNotifications.none { it.id == 1024 || it.id == 44 })
     }
 
-    @Test fun rejectedPreparationRetainsExactInstallRequestWithoutSelectorWrites() {
+    @Test fun lunarisInstallDoesNotPrepareLauncherInTheBackground() {
         val request = pending()
-        assertThrows(SecurityException::class.java) {
-            IconPackSelectionJobService.applyInstalledPack(context, request, cancelled = { false },
-                selector = selector, prepare = { throw SecurityException("Launcher preparation rejected") })
-        }
-        assertEquals(request, IconPackInstaller.pendingReapply(context))
+        assertTrue(IconPackSelectionJobService.applyInstalledPack(context, request, cancelled = { false },
+            selector = selector, prepare = { fail("Lunaris does not require background launcher preparation") }))
+        assertNull(IconPackInstaller.pendingReapply(context))
         assertEquals(PackageChangeReceiver.PACK_PACKAGE, selected())
-        assertTrue(sleeps.isEmpty())
+        assertEquals(listOf(500L, 500L), sleeps)
         assertFalse(ThemeRefreshController.restorationPending(context))
     }
 
@@ -180,15 +178,15 @@ class IconPackSelectorTest {
         assertTrue(sleeps.isEmpty())
     }
 
-    @Test fun missingPreparationGrantRetainsInstallWithoutLaunchingOrSelecting() {
+    @Test fun missingOverlayGrantDoesNotBlockLunarisPackReapply() {
         prefs("theme_refresh").edit().putBoolean("enabled", false).commit()
         ShadowSettings.setCanDrawOverlays(false)
         val request = pending()
-        assertFalse(IconPackSelectionJobService.applyInstalledPack(context, request,
+        assertTrue(IconPackSelectionJobService.applyInstalledPack(context, request,
             cancelled = { false }, selector = selector, prepare = { fail("Preparation launched without access") }))
-        assertEquals(request, IconPackInstaller.pendingReapply(context))
+        assertNull(IconPackInstaller.pendingReapply(context))
         assertEquals(PackageChangeReceiver.PACK_PACKAGE, selected())
-        assertTrue(sleeps.isEmpty())
+        assertEquals(listOf(500L, 500L), sleeps)
         assertNull(shadowOf(context).nextStartedActivity)
         assertNull(shadowOf(context).nextStartedService)
         assertTrue(manager.activeNotifications.none { it.id == 1024 || it.id == 44 })
@@ -213,7 +211,7 @@ class IconPackSelectorTest {
             requireNotNull(scheduler.getPendingJob(IconPackSelectionJobService.JOB_ID)).minLatencyMillis)
     }
 
-    @Test fun recoveredAccessReplacesDeniedBackoffOnlyWhenInstallRefreshIsUsable() {
+    @Test fun installReapplyDoesNotWaitForLauncherOverlayAccess() {
         val request = pending()
         val scheduler = context.getSystemService(JobScheduler::class.java)
         scheduler.schedule(JobInfo.Builder(IconPackSelectionJobService.JOB_ID,
@@ -221,11 +219,13 @@ class IconPackSelectorTest {
             .setMinimumLatency(60_000L).setOverrideDeadline(60_000L).build())
         ShadowSettings.setCanDrawOverlays(false)
         IconPackSelectionJobService.scheduleAfterAccessChange(context)
-        assertEquals(60_000L, requireNotNull(scheduler.getPendingJob(IconPackSelectionJobService.JOB_ID)).minLatencyMillis)
+        assertEquals(IconPackSelectionJobService.POST_INSTALL_SETTLE_MS,
+            requireNotNull(scheduler.getPendingJob(IconPackSelectionJobService.JOB_ID)).minLatencyMillis)
         ShadowSettings.setCanDrawOverlays(true)
         setWriteAccess(false)
         IconPackSelectionJobService.scheduleAfterAccessChange(context)
-        assertEquals(60_000L, requireNotNull(scheduler.getPendingJob(IconPackSelectionJobService.JOB_ID)).minLatencyMillis)
+        assertEquals(IconPackSelectionJobService.POST_INSTALL_SETTLE_MS,
+            requireNotNull(scheduler.getPendingJob(IconPackSelectionJobService.JOB_ID)).minLatencyMillis)
         setWriteAccess(true)
         IconPackSelectionJobService.scheduleAfterAccessChange(context)
         assertEquals(IconPackSelectionJobService.POST_INSTALL_SETTLE_MS,

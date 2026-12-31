@@ -57,11 +57,11 @@ class OnboardingStateTest {
             OnboardingState.steps(OnboardingState.Draft(false, false, true)))
     }
 
-    @Test fun eitherAutomaticFeatureNeedsSettingsEvenWithOptionalNotificationsOff() {
+    @Test fun lunarisDoesNotRequireBackgroundLauncherAccessForAutomaticPackWork() {
         for (draft in listOf(OnboardingState.Draft(true, false, false), OnboardingState.Draft(false, true, false))) {
             val steps = OnboardingState.steps(draft)
-            assertTrue(steps.contains(OnboardingState.Step.SETTINGS))
-            assertTrue(steps.contains(OnboardingState.Step.BACKGROUND))
+            assertFalse(steps.contains(OnboardingState.Step.SETTINGS))
+            assertFalse(steps.contains(OnboardingState.Step.BACKGROUND))
             assertFalse(steps.contains(OnboardingState.Step.NOTIFICATIONS))
         }
     }
@@ -72,7 +72,7 @@ class OnboardingStateTest {
         context.getSharedPreferences("theme_refresh", Context.MODE_PRIVATE).edit().putBoolean("enabled", true).commit()
         context.getSharedPreferences("notification_preferences", Context.MODE_PRIVATE).edit().putBoolean("enabled", false).commit()
         val defaults = OnboardingState.draft(context)
-        assertEquals(OnboardingState.Draft(false, true, false), defaults)
+        assertEquals(OnboardingState.Draft(false, false, false), defaults)
         val changed = OnboardingState.Draft(true, false, true)
         OnboardingState.saveDraft(context, changed)
         OnboardingState.moveTo(context, OnboardingState.Step.NOTIFICATIONS)
@@ -97,7 +97,7 @@ class OnboardingStateTest {
         assertTrue(OnboardingState.isComplete(context))
         assertEquals(OnboardingState.Step.WELCOME, OnboardingState.step(context))
         // Restart takes new defaults from operational settings, not an abandoned draft.
-        assertEquals(OnboardingState.Draft(false, true, false), OnboardingState.draft(context))
+        assertEquals(OnboardingState.Draft(false, false, false), OnboardingState.draft(context))
     }
 
     @Test fun removingAnOptionalPageCannotRestoreAnInapplicableSavedPage() {

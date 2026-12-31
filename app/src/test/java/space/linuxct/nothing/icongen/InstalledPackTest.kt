@@ -77,7 +77,7 @@ class InstalledPackTest {
         OnboardingState.markComplete(context)
         root = File(context.cacheDir, "installed-pack").apply { mkdirs() }
         val source = File(root, "source.apk").apply { writeText("readable source") }
-        for (name in listOf(context.packageName, NothingLauncherCompatibility.PACKAGE)) {
+        for (name in listOf(context.packageName, "com.android.launcher3")) {
             shadowOf(context.packageManager).installPackage(PackageInfo().apply {
                 packageName = name
                 versionName = "5.0"
@@ -156,10 +156,9 @@ class InstalledPackTest {
 
     @Test fun matchingUpdateSettlesOnlyItsSourceSnapshotAndRefreshesWithoutCompilingOrInstalling() {
         baseline()
-        Settings.System.putString(context.contentResolver, "nothing_icon_pack", pack)
         val version = prefs("iconpack_versions").getLong("last_code", 0)
         PackageChangeMonitor.observeCurrent(context)
-        val launcher = shadowOf(context.packageManager).getInternalMutablePackageInfo(NothingLauncherCompatibility.PACKAGE)
+        val launcher = shadowOf(context.packageManager).getInternalMutablePackageInfo("com.android.launcher3")
         launcher.lastUpdateTime++
         PackageChangeMonitor.reconcile(context)
         queue.edit().remove("defer_until").commit()
@@ -172,10 +171,9 @@ class InstalledPackTest {
         assertEquals(version, prefs("iconpack_versions").getLong("last_code", 0))
         assertFalse(queue.contains("last_pack_install_uptime"))
         assertFalse(IconPackInstaller.hasPendingOperation(context))
-        assertEquals(42L, IconPackInstaller.pendingReapplyVersion(context))
+        assertNull(IconPackInstaller.pendingReapplyVersion(context))
         assertFalse(IconPackInstaller.needsLauncherPreparation(context))
 
-        IconPackInstaller.completeReapply(context, requireNotNull(IconPackInstaller.pendingReapply(context)))
         Settings.System.putString(context.contentResolver, "nothing_icon_pack", "another.pack")
         BuildCoordinator.start(context, "package:another")
         queue.edit().remove("defer_until").commit()

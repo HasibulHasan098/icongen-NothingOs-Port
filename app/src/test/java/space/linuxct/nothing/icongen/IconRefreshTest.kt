@@ -39,12 +39,12 @@ class IconRefreshTest {
         }
         OnboardingState.markComplete(app)
         AppUpdateChecker.setEnabled(app, false)
-        for (name in listOf(pack, NothingLauncherCompatibility.PACKAGE)) {
+        for (name in listOf(pack, "com.android.launcher3")) {
             shadowOf(app.packageManager).installPackage(PackageInfo().apply {
                 packageName = name
                 applicationInfo = ApplicationInfo().apply { packageName = name }
-                setLongVersionCode(50006012)
-                versionName = "5.0.6"
+                setLongVersionCode(16)
+                versionName = "16"
             })
         }
         Settings.System.putString(app.contentResolver, "nothing_icon_pack", pack)
@@ -60,21 +60,18 @@ class IconRefreshTest {
             Process.myUid(), app.packageName, if (allowed) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_IGNORED)
     }
 
-    @Test fun homeOpensLauncherWithoutPermissionOrBuildAndUpdatesOnReturn() {
-        Settings.System.putString(app.contentResolver, "nothing_icon_pack", "user.choice")
+    @Test fun launcherSelectionHelpIsGenericAndDoesNotStartBuild() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            val home = activity.get().window.decorView
-            val button = home.allViews.filterIsInstance<Button>().single { it.text == "Choose in launcher" }
-            button.performClick()
-            val intent = shadowOf(activity.get()).nextStartedActivity
-            assertEquals("com.nothing.launcher.icon_pack_picker", intent.action)
-            assertEquals(NothingLauncherCompatibility.PACKAGE, intent.`package`)
+            activity.get().window.decorView.allViews.single { it.contentDescription == "More options" }.performClick()
+            val menu = ShadowDialog.getLatestDialog().window!!.decorView
+            menu.allViews.single { it.contentDescription == "How to select the pack" }.performClick()
+            val help = ShadowDialog.getLatestDialog().window!!.decorView
+            assertTrue(help.allViews.filterIsInstance<TextView>().any {
+                it.text.contains("must support standard third-party icon packs")
+            })
+            assertNull(shadowOf(activity.get()).nextStartedActivity)
             assertNull(app.getSystemService(JobScheduler::class.java).getPendingJob(BuildCoordinator.JOB_ID))
-            activity.pause()
-            Settings.System.putString(app.contentResolver, "nothing_icon_pack", pack)
-            activity.resume()
-            assertEquals("Update icon pack", button.text.toString())
         } finally { activity.pause().stop().destroy() }
     }
 
@@ -86,15 +83,15 @@ class IconRefreshTest {
             activity.get().window.decorView.allViews.single { it.contentDescription == "More options" }.performClick()
             val options = ShadowDialog.getLatestDialog()
             val menu = options.window!!.decorView.allViews
-            assertTrue(menu.filterIsInstance<TextView>().any { it.text == "Refresh icons" })
+            assertFalse(menu.filterIsInstance<TextView>().any { it.text == "Refresh icons" })
             menu.single { it.contentDescription == "Build details" }.performClick()
             assertFalse(options.isShowing)
             val dialog = ShadowDialog.getLatestDialog().window!!.decorView
             dialog.allViews.filterIsInstance<Button>().single { it.text == "Copy diagnostics" }.performClick()
             val copied = app.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
             assertTrue(dialog.allViews.filterIsInstance<TextView>().any { it.text.toString() == copied })
-            assertTrue(copied.contains("Nothing Launcher: 5.0.6 (50006012)"))
-            assertTrue(copied.contains("Pack installed: true\nPack selected: true"))
+            assertTrue(copied.contains("Pack selection: managed by the selected launcher"))
+            assertFalse(copied.contains("Lunaris Launcher"))
             assertTrue(copied.contains("Last theme change: none recorded"))
             assertFalse(copied.contains("DO NOT COPY"))
         } finally { activity.pause().stop().destroy() }

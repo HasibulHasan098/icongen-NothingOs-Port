@@ -45,11 +45,16 @@ internal class PortableMonochrome {
         if (Build.VERSION.SDK_INT >= 33 && source is AdaptiveIconDrawable) {
             source.monochrome?.let { return LauncherGlyphs(declared(it)) }
         }
-        if (hasSeparateForeground(source)) {
+        val generated = if (hasSeparateForeground(source)) {
             generate(source, includeBackdrop = false, acceptRejectedArtwork = false)?.let { return it }
-            return requireNotNull(generate(source, includeBackdrop = true, acceptRejectedArtwork = true))
+            requireNotNull(generate(source, includeBackdrop = true, acceptRejectedArtwork = true))
+        } else {
+            requireNotNull(generate(source, includeBackdrop = false, acceptRejectedArtwork = true))
         }
-        return requireNotNull(generate(source, includeBackdrop = false, acceptRejectedArtwork = true))
+        if (!CustomIconGlyphs.needsFallback(generated.normal)) return generated
+        val fallback = CustomIconGlyphs.render(source, preferDominantColor = true) ?: return generated
+        generated.recycle()
+        return fallback
     }
 
     private fun generate(

@@ -25,7 +25,7 @@ class PackageChangeReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "PackageChangeReceiver"
-        const val PACK_PACKAGE = "com.nothing.icongen.pack"
+        const val PACK_PACKAGE = IconPackAssembler.PACKAGE_NAME
         const val PREFS = "auto_update"
         const val KEY_ENABLED = "enabled"
     }

@@ -217,8 +217,7 @@ class BackgroundMonitorService : Service() {
         handler.removeCallbacks(refreshRunnable)
         if (destroying || busy) return
         val due = schedule.nextAt() ?: return
-        // Nothing Launcher can acknowledge selector changes while asleep but retain day/night artwork.
-        // Leave the request unconsumed until its configuration can catch up after wake/unlock.
+        // Leave the request unconsumed until the screen configuration can catch up after wake/unlock.
         if (!canRefreshTheme()) {
             IconRefreshDiagnostics.deferred(this)
             ThemeRefreshController.recordStatus(this, "Theme refresh waiting for screen unlock")
@@ -280,7 +279,7 @@ class BackgroundMonitorService : Service() {
         val access = ThemeRefreshController.canWriteSettings(this)
         ThemeRefreshController.recordStatus(this, when {
             !installed -> "Theme refresh waiting for the generated icon pack to be installed"
-            !selected -> "IconGen isn’t selected in Nothing Launcher"
+            !selected -> "Select IconGen in your launcher's icon-pack settings to use the generated icons"
             !access -> "Theme refresh paused: allow Modify system settings"
             else -> "Theme monitor active"
         })

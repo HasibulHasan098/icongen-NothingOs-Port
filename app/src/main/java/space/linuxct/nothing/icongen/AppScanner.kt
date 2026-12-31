@@ -1,8 +1,11 @@
 package space.linuxct.nothing.icongen
 
 import android.content.Context
+import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.LauncherActivityInfo
+import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import android.os.Process
@@ -19,11 +22,14 @@ object AppScanner {
         val sourceIdentity: String,
         private val context: Context,
         private val activity: LauncherActivityInfo?,
+        private val resolveInfo: ResolveInfo?,
         private val density: Int,
+        private val directIcon: Drawable? = null,
     ) {
         private var loadedIcon: Drawable? = null
         val icon: Drawable
-            get() = loadedIcon ?: (activity?.getIcon(density)
+            get() = loadedIcon ?: (directIcon ?: activity?.getIcon(density)
+                ?: resolveInfo?.loadIcon(context.packageManager)
                 ?: requireNotNull(context.getDrawable(R.drawable.ic_icon_pack))).also { loadedIcon = it }
 
         internal fun releaseIcon() { loadedIcon = null }
@@ -40,6 +46,7 @@ object AppScanner {
     internal fun inventory(
         context: Context,
         identities: Map<String, String> = PackageChangeMonitor.identities(context),
+        includeCached: Boolean = true,
     ): Inventory {
         val appContext = context.applicationContext
         val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -49,7 +56,9 @@ object AppScanner {
         val seen = HashSet<String>()
         val complete = HashSet<Long>()
         val profiles = launcherApps.profiles
-        var allSources = Process.myUserHandle() in profiles
+        val currentUser = Process.myUserHandle()
+        val currentSerial = users.getSerialNumberForUser(currentUser)
+        var allSources = currentUser in profiles
         for (user in profiles) {
             val serial = users.getSerialNumberForUser(user)
             if (serial < 0) continue
@@ -73,19 +82,45 @@ object AppScanner {
                     continue
                 }
                 result.add(AppIcon(component, activity.label.toString(), user, serial, pkg, identity,
-                    appContext, activity, density))
+                    appContext, activity, null, density))
+            }
+        }
+        if (currentUser in profiles) {
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolvedActivities = context.packageManager.queryIntentActivities(launcherIntent, 0)
+            for (resolveInfo in resolvedActivities) {
+                val info = resolveInfo.activityInfo ?: continue
+                val pkg = info.packageName
+                if (pkg == IconPackAssembler.PACKAGE_NAME) continue
+                val component = ComponentName(pkg, info.name).flattenToString()
+                if (!seen.add(component)) continue
+                val identity = identities["$currentSerial:$pkg"]
+                    ?: PackageChangeMonitor.identity(context, currentUser, pkg)
+                if (identity == null) {
+                    allSources = false
+                    complete.remove(currentSerial)
+                    continue
+                }
+                result.add(AppIcon(component, resolveInfo.loadLabel(context.packageManager).toString(),
+                    currentUser, currentSerial, pkg, identity, appContext, null, resolveInfo, density))
             }
         }
         // The synthetic resource-only pack entry always comes from bundled, untransformed artwork.
-        val user = Process.myUserHandle()
+        val user = currentUser
         val ownIdentity = requireNotNull(PackageChangeMonitor.identity(context, user, context.packageName)) {
             "Cannot read IconGen's source identity."
         }
         result.add(AppIcon(
             "${IconPackAssembler.PACKAGE_NAME}/${IconPackAssembler.PACKAGE_NAME}.IconPackThemeActivity",
             context.getString(R.string.icon_pack_name), user, users.getSerialNumberForUser(user),
-            context.packageName, ownIdentity, appContext, null, density,
+            context.packageName, ownIdentity, appContext, null, null, density,
         ))
+        if (includeCached) {
+            val profileHandles = profiles.associateBy(UserHandle::hashCode)
+            for (cached in PrivilegedAppIconCache.loadApps(appContext, profileHandles, density)) {
+                if (seen.add(cached.componentName)) result.add(cached)
+            }
+        }
         return Inventory(result, complete, allSources && complete.size == profiles.size)
     }
 }

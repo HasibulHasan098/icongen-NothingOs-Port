@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">IconGen: Translucent Nothing Icon Generator</string>
+    <string name="app_name">IconGen</string>
     <string name="icon_pack_name">IconGen Translucent Icons</string>
 </resources>

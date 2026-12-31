@@ -24,11 +24,13 @@ class ThemeColorsStateTest {
     private val base: Context get() = RuntimeEnvironment.getApplication()
 
     @Before fun setUp() {
+        base.getSharedPreferences("icon_appearance", Context.MODE_PRIVATE).edit().clear().commit()
         ThemeColors.invalidate()
         Settings.Secure.putInt(base.contentResolver, "nt_theme_style", 0)
     }
 
     @After fun tearDown() {
+        base.getSharedPreferences("icon_appearance", Context.MODE_PRIVATE).edit().clear().commit()
         ThemeColors.invalidate()
         Settings.Secure.putInt(base.contentResolver, "nt_theme_style", 0)
     }
@@ -52,10 +54,10 @@ class ThemeColorsStateTest {
             (INK to false) to 0xFF284E57.toInt(), (INK to true) to 0xFFD6F4EC.toInt(),
             (FROST to false) to 0x5393D2C1, (FROST to true) to 0x8917282A.toInt(),
         ))
-        assertEquals(ThemeColors.Palette(0xFF284E57.toInt(), 0x5393D2C1, false), ThemeColors.resolve(context, false))
-        assertEquals(ThemeColors.Palette(0xFFD6F4EC.toInt(), 0x8917282A.toInt(), true), ThemeColors.resolve(context, true))
-        assertEquals(83, Color.alpha(ThemeColors.resolve(context, false).background))
-        assertEquals(137, Color.alpha(ThemeColors.resolve(context, true).background))
+        assertEquals(ThemeColors.Palette(0xFF284E57.toInt(), ColorUtils.setAlphaComponent(0x5393D2C1, 102), false), ThemeColors.resolve(context, false))
+        assertEquals(ThemeColors.Palette(0xFFD6F4EC.toInt(), ColorUtils.setAlphaComponent(0x8917282A.toInt(), 102), true), ThemeColors.resolve(context, true))
+        assertEquals(102, Color.alpha(ThemeColors.resolve(context, false).background))
+        assertEquals(102, Color.alpha(ThemeColors.resolve(context, true).background))
     }
 
     @Test fun absentOrUnavailableTokensUseNativeAndroidTonalFallbacks() {
@@ -82,7 +84,7 @@ class ThemeColorsStateTest {
             Settings.Secure.putInt(base.contentResolver, "nt_theme_style", style)
             val palette = ThemeColors.resolve(context, false)
             assertEquals(base.getColor(android.R.color.system_neutral1_900), palette.foreground)
-            assertEquals(0x73334455, palette.background)
+            assertEquals(ColorUtils.setAlphaComponent(0x73334455, 102), palette.background)
         }
         Settings.Secure.putInt(base.contentResolver, "nt_theme_style", 2)
         assertEquals(Color.RED, ThemeColors.resolve(context, false).foreground)
@@ -111,7 +113,30 @@ class ThemeColorsStateTest {
         ThemeColors.invalidate()
         val changed = ThemeColors.resolve(context, false)
         assertEquals(Color.BLUE, changed.foreground)
-        assertEquals(145, Color.alpha(changed.background))
+        assertEquals(102, Color.alpha(changed.background))
+    }
+
+    @Test fun materialYouUsesWallpaperAccentAndTheGlobalOrPerIconOpacity() {
+        IconAppearancePreferences.setUsesMaterialYou(base, true)
+        IconAppearancePreferences.setDefaultOpacity(base, 65)
+        val context = TokenContext(base)
+        val accentId = base.resources.getIdentifier("system_accent1_600", "color", "android")
+        val accent = base.getColor(accentId)
+        val global = ThemeColors.resolve(context, false)
+        assertEquals(ColorUtils.setAlphaComponent(accent, 166), global.background)
+        val whiteContrast = ColorUtils.calculateContrast(Color.WHITE, accent)
+        val blackContrast = ColorUtils.calculateContrast(Color.BLACK, accent)
+        assertTrue(maxOf(whiteContrast, blackContrast) >= 4.5)
+        assertTrue(global.foreground == Color.WHITE || global.foreground == Color.BLACK)
+
+        IconAppearancePreferences.setOpacityOverride(base, "com.example/.MainActivity", 10)
+        val overridden = ThemeColors.resolve(
+            context, false, IconAppearancePreferences.effectiveOpacity(base, "com.example/.MainActivity"),
+        )
+        assertEquals(ColorUtils.setAlphaComponent(accent, 26), overridden.background)
+        assertEquals(65, IconAppearancePreferences.defaultOpacity(base))
+        IconAppearancePreferences.setOpacityOverride(base, "com.example/.MainActivity", null)
+        assertEquals(65, IconAppearancePreferences.effectiveOpacity(base, "com.example/.MainActivity"))
     }
 
     private class TokenContext(

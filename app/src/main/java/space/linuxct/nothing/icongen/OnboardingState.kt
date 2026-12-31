@@ -14,7 +14,7 @@ object OnboardingState {
         val notifications: Boolean,
         val appReleaseUpdates: Boolean = false,
     ) {
-        val automaticRefresh: Boolean get() = appUpdates || themeChanges
+        val automaticRefresh: Boolean get() = false
     }
 
     fun isComplete(context: Context): Boolean = preferences(context).getBoolean(COMPLETE, false)
@@ -32,7 +32,7 @@ object OnboardingState {
             saveDraft(context, Draft(
                 context.getSharedPreferences(PackageChangeReceiver.PREFS, Context.MODE_PRIVATE)
                     .getBoolean(PackageChangeReceiver.KEY_ENABLED, true),
-                ThemeRefreshController.isEnabled(context),
+                false,
                 NotificationPreferences.isEnabled(context),
                 AppUpdateChecker.isEnabled(context),
             ))
@@ -40,7 +40,7 @@ object OnboardingState {
         if (!prefs.contains("app_release_updates")) {
             prefs.edit().putBoolean("app_release_updates", AppUpdateChecker.isEnabled(context)).commit()
         }
-        return Draft(prefs.getBoolean("app_updates", true), prefs.getBoolean("theme_changes", true),
+        return Draft(prefs.getBoolean("app_updates", true), false,
             prefs.getBoolean("notifications", true), prefs.getBoolean("app_release_updates", false))
     }
 

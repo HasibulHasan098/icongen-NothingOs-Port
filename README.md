@@ -1,6 +1,6 @@
-# Nothing IconGen ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/linuxct/nothing-icongen/total?style=for-the-badge)
+# IconGen
 
-Create and install Nothing OS 5.0-style translucent icons on your phone. Making your apps a bit more Lucent!
+Create a translucent Android icon pack for launchers that support standard third-party icon packs. IconGen generates app icons locally, follows the wallpaper with Material You colors, and lets you adjust the plate opacity globally or for individual launcher activities.
 
 
 ## Screenshots
@@ -9,26 +9,28 @@ Create and install Nothing OS 5.0-style translucent icons on your phone. Making 
 |:---:|:---:|:---:|
 | <a href="screenshots/app-ui-2.png"><img src="screenshots/app-ui-2.png" alt="IconGen app" width="230"></a> | <a href="screenshots/light-theme.png"><img src="screenshots/light-theme.png" alt="Icon pack in light theme" width="230"></a> | <a href="screenshots/dark-theme.png"><img src="screenshots/dark-theme.png" alt="Icon pack in dark theme" width="230"></a> |
 
-## Install IconGen: two supported methods
+## Install IconGen
 
-**You must use either a PC with ADB or InstallerX Revived on the phone with Shizuku.** IconGen targets SDK 22, so Android blocks installation through the normal system installer. Simply downloading `IconGen.apk` and tapping the stock **Install** button will not work.
+Build this source and install `app/build/outputs/apk/debug/app-debug.apk`. IconGen targets SDK 22, so Android blocks installation through the normal system installer. Use ADB or InstallerX Revived with Shizuku to bypass the low-target block.
+
+The local build is signed with a development key and cannot update the official IconGen release in place. If the official build is installed, uninstall it before installing this build; this removes IconGen’s private setup data but does not change your launcher or other apps. Do not update this source build from the upstream Nothing IconGen release.
+
+Release APKs are signed by the GitHub Actions workflow using a private signing key stored in repository secrets; signing keys must never be committed to source control. Android controls Play Protect scans and installation confirmations, so signing does not let IconGen disable or bypass those system checks.
 
 ### Requirements
 
-- A Nothing phone running **Android 17 (API 37), arm64**.
-- **Nothing Launcher 5.0 or newer**.
+- An **arm64** Android phone running **Android 16 (API 36) or newer**.
+- A launcher that supports standard third-party icon packs. Launchers without icon-pack support cannot apply externally generated packs.
 - For **Method 1**, a PC with `adb`. For **Method 2**, InstallerX Revived and Shizuku on the phone, plus Wi-Fi for wireless debugging.
-
-Download `IconGen.apk` from [Releases](https://github.com/linuxct/nothing-icongen/releases/latest).
 
 ### Method 1: PC with ADB
 
 Enable USB debugging, connect the phone to your PC, and authorize the PC when Android asks.
 
-Install it with the low-target bypass (the app targets SDK 22):
+Install it with the low-target bypass:
 
 ```sh
-adb install -r --bypass-low-target-sdk-block IconGen.apk
+adb install --bypass-low-target-sdk-block app-debug.apk
 ```
 
 ### Method 2: on the phone with InstallerX Revived and Shizuku
@@ -47,13 +49,19 @@ Shizuku's wireless-start service must be started again after a reboot before usi
 
 ## Create your pack
 
-1. Follow the guided setup. Choose features, allow installation and **Background icon refresh** if asked, then finish the access steps. Revisit **Setup → Run setup again**.
-2. Tap **Create icon pack** (or **Update icon pack**). Approve installation if Android asks.
-3. Tap **Choose in launcher** and select **IconGen Translucent Icons**. If you reinstalled IconGen and the old pack has a different signing key, **Replace old icon pack** asks Android to remove just that pack before installing the new one.
+1. Follow the guided setup and allow pack installation. Settings access is not needed to create or select a standard icon pack.
+2. Tap **Create icon pack** (or **Update icon pack**). IconGen automatically signs each generated pack with its persistent app-private key so later packs can update it. Android may still show a Play Protect scan or installation confirmation; review and complete that system prompt on the device.
+3. Open your launcher's icon/theme settings and select **IconGen Translucent Icons**. IconGen leaves pack selection under launcher control. If you reinstalled IconGen and the old pack has a different signing key, **Replace old icon pack** asks Android to remove just that pack before installing the new one.
 
 After updating IconGen, update the pack once. Generated artwork is mapped to launcher activities; package-level system icons keep their original artwork.
 
-App updates skip installation when the installed pack already has the same launcher entries and day/night icons. Theme changes and **⋮ → Refresh icons** reload the selected pack without rebuilding it. Neither switches away from another pack. Use **⋮ → Build details → Copy diagnostics** to share refresh status.
+Open **Customize icon appearance** to choose Nothing translucent or Material You wallpaper color, set a global plate opacity, and override opacity for individual launcher activities. A 100% plate is solid; changing these settings takes effect after the next pack build.
+
+If Android hides some launchable apps from IconGen, use either **Scan with Shizuku** or **Scan with Wireless ADB** on the home screen. Shizuku must be installed, running, and explicitly authorize IconGen; starting Shizuku through Wireless debugging does not require root. Wireless ADB uses IconGen's own pairing and does not grant Settings access. Both scans are read-only and add the discovered app icons to customization and the next pack build. Wireless ADB scanning requires Android 11 or later; Shizuku scanning requires Android 7.0 or later.
+
+IconGen emits standard `appfilter.xml` mappings and theme intents used by common icon-pack-compatible launchers. Compatibility varies by launcher; select the pack in the launcher's own settings. IconGen cannot add icon-pack support to launchers that do not provide it.
+
+Generated packs include light and dark artwork. Compatible launchers decide how and when to load those variants. The optional theme-refresh monitor is launcher-specific; it is not required for pack generation or selection.
 
 Automatic pack updates wait 5 seconds for app changes to settle, or 30 seconds during a burst. Manual generation skips the quiet period, but both wait out Android’s silent-install cooldown after a successful pack update. Pending work recovers after restart. New app updates can supersede generation, not an installation already in progress.
 
@@ -61,9 +69,7 @@ Rebuilds reuse cached, post-processed day/night PNGs and compiled resources. Cha
 
 Uninstalled apps' cached icons are swept by a separate daily job, scheduled 24 hours after the previous successful cleanup, independently of automatic pack updates. Its deadline survives restarts; interrupted or failed cleanup stays overdue. Android can defer execution during Doze or force-stop; reopen IconGen after force-stop. Pack generation also removes stale entries.
 
-Theme changes detected while the screen is off or the phone is locked stay pending until wake/unlock. This includes Battery Saver and Bedtime mode: refreshing Nothing Launcher's selector while it sleeps can leave icons using the previous theme. IconGen reapplies the pack after unlock without rebuilding it.
-
-Applying updated icons and theme refresh need Settings access. Choose PC or wireless setup.
+The generated pack includes light and dark artwork. Launchers that support night-qualified icon resources can load the matching variant when their configuration changes.
 
 ## Settings access: PC
 
@@ -85,6 +91,6 @@ Return to IconGen and check that both grants are confirmed.
 5. Wait for setup to finish, then return to IconGen. Check that **both Settings grants** are confirmed; pairing alone is not enough.
 6. Turn Wireless debugging off when done. Use **Stop setup** to cancel if needed.
 
-**Background icon refresh** uses Android's **Display over other apps** permission; IconGen draws no overlay. Only enabled theme monitoring and active wireless setup require silent notifications.
+Optional background refresh uses Android's **Display over other apps** permission; IconGen draws no overlay. It is not required for standard icon-pack use. Only enabled theme monitoring and active wireless setup require silent notifications.
 
 After a force-stop, open IconGen again to resume automation.
