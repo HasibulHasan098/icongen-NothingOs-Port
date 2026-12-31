@@ -34,7 +34,7 @@ jobs:
             VERSION_CODE="${BASH_REMATCH[1]}"
           else
             last=$(gh release list --limit 50 --json tagName --jq \
-              '[.[].tagName | capture("^build-1\\.0\\.0\\.(?<code>[0-9]+)-").code | tonumber] | max // 1')
+              '[.[].tagName | capture("^build-1\\.0\\.0\\.(?<code>[0-9]+)-").code | tonumber] | max // 21')
             VERSION_CODE=$((last + 1))
           fi
           VERSION_NAME="1.0.0.${VERSION_CODE}"

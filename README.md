@@ -15,7 +15,7 @@ Build this source and install `app/build/outputs/apk/debug/app-debug.apk`. IconG
 
 The local build is signed with a development key and cannot update the official IconGen release in place. If the official build is installed, uninstall it before installing this build; this removes IconGen’s private setup data but does not change your launcher or other apps. Do not update this source build from the upstream Nothing IconGen release.
 
-Release APKs are signed by the GitHub Actions workflow using a private signing key stored in repository secrets; signing keys must never be committed to source control. Android controls Play Protect scans and installation confirmations, so signing does not let IconGen disable or bypass those system checks.
+Release APKs are signed by the GitHub Actions workflow using a private signing key stored in repository secrets; signing keys must never be committed to source control. For a fresh repository, configure `ICONGEN_KEYSTORE_BASE64`, `ICONGEN_KEYSTORE_PASSWORD`, and `ICONGEN_KEY_PASSWORD` as Actions secrets, and `ICONGEN_KEY_ALIAS` as a repository variable. Keep a secure backup of the keystore and passwords; losing them prevents future app updates. Android controls Play Protect scans and installation confirmations, so signing does not let IconGen disable or bypass those system checks.
 
 ### Requirements
 
