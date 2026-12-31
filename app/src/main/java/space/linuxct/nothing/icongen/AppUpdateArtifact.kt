@@ -16,8 +16,8 @@ import java.security.MessageDigest
 internal object AppUpdateArtifact {
     const val MIN_BYTES = 1_024L
     const val MAX_BYTES = 200L * 1024 * 1024
-    private const val DOWNLOAD_PREFIX = "https://github.com/linuxct/nothing-icongen/releases/download/"
-    private const val RELEASE_PREFIX = "https://github.com/linuxct/nothing-icongen/releases/tag/"
+    private const val DOWNLOAD_PREFIX = AppUpdateChecker.DOWNLOAD_URL_PREFIX
+    private const val RELEASE_PREFIX = AppUpdateChecker.RELEASE_URL_PREFIX
 
     fun validateRelease(release: AppUpdateChecker.ReleaseInfo, installedVersion: String) {
         val version = UpdateVersion.parse(release.version) ?: error("Invalid release version.")

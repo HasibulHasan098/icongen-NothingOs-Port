@@ -9,7 +9,7 @@ import java.util.TimeZone
 
 /** Tag format: build-{VERSION_NAME}-{VERSION_CODE}.{EPOCH}. Updates are ordered by versionCode. */
 internal object AppReleaseSelector {
-    private const val REPOSITORY = "https://github.com/linuxct/nothing-icongen"
+    private const val REPOSITORY = AppUpdateChecker.REPOSITORY_URL
     private val tagPattern = Regex("build-([0-9]+\\.[0-9]+\\.[0-9]+\\.([0-9]+))-([0-9]+)\\.([0-9]+)")
 
     data class BuildIdentity(val versionCode: Int)

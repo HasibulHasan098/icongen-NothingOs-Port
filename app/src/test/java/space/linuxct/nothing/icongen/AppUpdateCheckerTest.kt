@@ -58,7 +58,7 @@ class AppUpdateCheckerTest {
     private fun release(tag: String = "build-1.0.0.9-9.1793917972"): JSONObject = JSONObject()
         .put("tag_name", tag)
         .put("name", "IconGen \"stable\" {release}")
-        .put("html_url", "https://github.com/linuxct/nothing-icongen/releases/tag/$tag")
+        .put("html_url", "https://github.com/HasibulHasan098/icongen-NothingOs-Port/releases/tag/$tag")
         .put("published_at", "2026-11-05T12:00:00Z")
         .put("draft", false)
         .put("prerelease", false)
@@ -66,7 +66,7 @@ class AppUpdateCheckerTest {
             .put("name", "IconGen.apk")
             .put("size", 1234L)
             .put("digest", "sha256:" + "a".repeat(64))
-            .put("browser_download_url", "https://github.com/linuxct/nothing-icongen/releases/download/$tag/IconGen.apk")
+            .put("browser_download_url", "https://github.com/HasibulHasan098/icongen-NothingOs-Port/releases/download/$tag/IconGen.apk")
             .put("uploader", JSONObject().put("html_url", "https://github.com/uploader"))))
         .put("author", JSONObject().put("name", "Not the release title")
             .put("html_url", "https://github.com/author"))
@@ -113,7 +113,7 @@ class AppUpdateCheckerTest {
         assertEquals("build-1.0.0.9-9.1793917972", parsed.tagName)
         assertEquals("1.0.0.9", parsed.version)
         assertEquals("IconGen \"stable\" {release}", parsed.title)
-        assertEquals("https://github.com/linuxct/nothing-icongen/releases/tag/${parsed.tagName}", parsed.url)
+        assertEquals("https://github.com/HasibulHasan098/icongen-NothingOs-Port/releases/tag/${parsed.tagName}", parsed.url)
         assertEquals("2026-11-05T12:00:00Z", parsed.releasedAt)
     }
 
@@ -124,6 +124,14 @@ class AppUpdateCheckerTest {
         assertNull(AppUpdateChecker.parseRelease(release("build-not-a-version-9.1793917972").toString()))
         assertNull(AppUpdateChecker.parseRelease(release("1.0.00.9").toString()))
         assertTrue(AppUpdateChecker.evaluateRelease("not JSON", "1.0.0.1") is AppUpdateChecker.CheckResult.Failed)
+    }
+
+    @Test fun parserRejectsReleasesFromTheUpstreamRepository() {
+        val tag = "build-1.0.0.9-9.1793917972"
+        val release = release().put("html_url", "https://github.com/linuxct/nothing-icongen/releases/tag/$tag")
+        release.getJSONArray("assets").getJSONObject(0)
+            .put("browser_download_url", "https://github.com/linuxct/nothing-icongen/releases/download/$tag/IconGen.apk")
+        assertNull(AppUpdateChecker.parseRelease(release.toString()))
     }
 
     @Test fun invalidArtifactMetadataCannotBecomeAnInstallableUpdate() {

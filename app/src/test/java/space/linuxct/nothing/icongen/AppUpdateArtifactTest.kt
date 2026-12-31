@@ -31,8 +31,8 @@ import java.util.zip.ZipOutputStream
 @Config(application = Application::class, sdk = [35])
 class AppUpdateArtifactTest {
     @get:Rule val temporary = TemporaryFolder()
-    private fun release() = AppUpdateChecker.ReleaseInfo("v1.0.0.9", "Release", "https://github.com/linuxct/nothing-icongen/releases/tag/v1.0.0.9", "2026-11-05", "1.0.0.9",
-        AppUpdateChecker.ReleaseAsset("IconGen.apk", "https://github.com/linuxct/nothing-icongen/releases/download/v1.0.0.9/IconGen.apk", 2048, null))
+    private fun release() = AppUpdateChecker.ReleaseInfo("v1.0.0.9", "Release", "https://github.com/HasibulHasan098/icongen-NothingOs-Port/releases/tag/v1.0.0.9", "2026-11-05", "1.0.0.9",
+        AppUpdateChecker.ReleaseAsset("IconGen.apk", "https://github.com/HasibulHasan098/icongen-NothingOs-Port/releases/download/v1.0.0.9/IconGen.apk", 2048, null))
 
     private fun rejects(action: () -> Unit) {
         try { action(); fail("Unsafe artifact was accepted") } catch (_: IllegalArgumentException) { }

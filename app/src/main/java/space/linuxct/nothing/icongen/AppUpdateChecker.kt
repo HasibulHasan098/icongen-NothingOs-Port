@@ -36,9 +36,11 @@ object AppUpdateChecker {
     internal const val PERIODIC_JOB_ID = 4405
     internal const val DUE_JOB_ID = 4406
     internal const val INTERVAL_MS = 24L * 60 * 60 * 1000
-    private const val LATEST_URL = "https://api.github.com/repos/linuxct/nothing-icongen/releases/latest"
-    private const val RELEASE_URL_PREFIX = "https://github.com/linuxct/nothing-icongen/releases/tag/"
-    private const val DOWNLOAD_URL_PREFIX = "https://github.com/linuxct/nothing-icongen/releases/download/"
+    internal const val REPOSITORY = "HasibulHasan098/icongen-NothingOs-Port"
+    internal const val REPOSITORY_URL = "https://github.com/$REPOSITORY"
+    internal const val LATEST_URL = "https://api.github.com/repos/$REPOSITORY/releases/latest"
+    internal const val RELEASE_URL_PREFIX = "$REPOSITORY_URL/releases/tag/"
+    internal const val DOWNLOAD_URL_PREFIX = "$REPOSITORY_URL/releases/download/"
 
     internal val executor = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
