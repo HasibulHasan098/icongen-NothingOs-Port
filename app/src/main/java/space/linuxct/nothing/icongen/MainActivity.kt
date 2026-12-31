@@ -662,7 +662,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (!setupPrefs.getBoolean(KEY_NOTIFICATION_ASKED, false)) {
             setupPrefs.edit().putBoolean(KEY_NOTIFICATION_ASKED, true).apply()
-            // Legacy-target apps cannot explicitly launch POST_NOTIFICATIONS requests.
+            // Ask for notification access only as part of the user's chosen setup flow.
             if (Build.VERSION.SDK_INT >= 33 && applicationInfo.targetSdkVersion >= 33 &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED

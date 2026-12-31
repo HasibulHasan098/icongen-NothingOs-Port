@@ -10,12 +10,12 @@ android {
     defaultConfig {
         applicationId = "space.linuxct.nothing.icongen"
         minSdk = 22
-        targetSdk = 22
+        targetSdk = 36
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // CI computes the next release version; local builds default to this release.
-        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 21
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 23
         versionName = System.getenv("CI_VERSION_NAME") ?: "1.0.0.$versionCode"
     }
 

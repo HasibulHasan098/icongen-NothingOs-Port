@@ -21,7 +21,7 @@ This is a community source port, not an official Nothing OS application.
 
 ## Requirements
 
-- Android 5.1 or later (minimum SDK 22).
+- Android 5.1 or later (minimum SDK 22). The app targets Android 16 (API 36).
 - A launcher with standard icon-pack support.
 - Shizuku scanning: Android 7.0 or later, with Shizuku installed and running.
 - Wireless ADB scanning: Android 11 or later, with Wireless debugging enabled during pairing.
@@ -40,10 +40,10 @@ On Windows:
 .\gradlew.bat :app:assembleDebug
 ```
 
-The APK is at `app/build/outputs/apk/debug/app-debug.apk`. Because this app targets an older Android SDK for compatibility, Android 14 and later may block normal installation. With USB debugging enabled and the device authorized:
+The APK is at `app/build/outputs/apk/debug/app-debug.apk`. With USB debugging enabled and the device authorized:
 
 ```powershell
-adb install --bypass-low-target-sdk-block app/build/outputs/apk/debug/app-debug.apk
+adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 A debug APK uses a development signing key and cannot self-update to the release APK.
